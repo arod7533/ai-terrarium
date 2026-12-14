@@ -6,9 +6,10 @@ Each phase is a release gate, not a promise about delivery dates. Implement only
 |---|---|---|---|
 | 0.1 | One-agent CLI, deterministic reducer, typed outputs/tools, scripted/native provider, minimal SQLite ledger and structured JSON logs | Model APIs, Pydantic, atomic effects, safe budget reservation | 18-decision scripted run and bounded live smoke; validated outputs, zero-inference replay, restart and cost tests |
 | 0.2 | Three agents, rooms/objects, explicit scheduler, FastAPI local feed; optional gated DBOS + SQLite comparison | Multi-agent orchestration, workflow recovery vs. domain replay | 18-turn smoke and 120-turn run; [DBOS pilot](adr/009-durable-execution.md) decides whether it replaces explicit recovery before unattended operation |
+| 0.2.1 | Small read-only LangGraph observer over a 0.2 replay | Graph state, structured findings, evidence validation, human review and evals | One reproducible report, offline eval fixture, and measured cost/latency; no effect on the simulation |
 | 0.3 | Private notebook and controlled comparisons | Context engineering, memory, basic evals | Replicated memory comparison with evidence and costs |
 | 0.4 | Five generations, checkpoints, pause/extend, private ZimaOS deployment, static replay preview | Lifecycle, durability, deployment | 600 decisions, 15 identities, artifacts persist; recovery/cost gate before unattended runs; publish sanitized static replay |
-| 0.5 | Read-only narrator, tags, chronicles, narrative portfolio release; optional offline Pydantic Evals | Structured extraction, OTel where needed, evaluator calibration | Evidence-linked summaries, noninterference and human-labeled validation |
+| 0.5 | Extend the 0.2.1 observer into a read-only narrator, tags, chronicles and narrative portfolio release; optional offline Pydantic Evals | Structured extraction, OTel where needed, evaluator calibration | Evidence-linked summaries, noninterference and human-labeled validation |
 | 0.6 | FTS5 baseline, optional gated sqlite-vec semantic/hybrid retrieval | Embeddings, scoped retrieval, grounding and evals | Introduce vectors only if measured retrieval lift justifies them on the same eligible corpus |
 | 0.7 | MCP tools/resources, read-only observer interface, optional skills | MCP server/client, scoped permissions, reusable instructions | Direct/MCP parity, denied unauthorized calls |
 | 0.8 | Interventions and checkpoint forks | Human-in-loop, audit, counterfactual experiments | Matched branches with recorded intervention |
@@ -52,6 +53,12 @@ terrarium/
 ## Suggested first coding session
 
 After architecture approval, begin with Python/uv/pytest, move/wait, and the scripted 18-turn single-agent loop. Add minimal local persistence and spending controls before live calls; try structured output and native tool calls separately with one provider. The [architecture review](ARCHITECTURE-REVIEW.md) separates required dependencies from optional tooling, with one tool per job. Do not implement the dashboard, deploy to ZimaOS, add a workflow/UI service, or introduce RAG, MCP or economy in 0.1.
+
+## 0.2.1 portfolio and learning checkpoint
+
+After 0.2 can export a replay, Tony builds a small LangGraph OSS workflow in the existing Python environment: **read event slice → propose typed findings with event IDs → check evidence → publish or pause for review**. Review is an optional operator action in the observer only, never a blocker for civilian turns. Use a scripted adapter to test graph routes, then one bounded provider for actual measurement. Run on demand or offline, not per turn; use the existing inference ledger, no hosted LangSmith dependency and no extra server.
+
+Compare with a deterministic event summary and a small human-labeled set. Include a handoff claim with no transfer, a genuine transfer, and an ambiguous record (expected: abstain or review). Flag factual claims that deterministic records contradict; route unsupported or semantic claims to review rather than treating a real event ID as proof. Record unsupported-claim rate, valid evidence coverage, review/abstention rate, latency and actual billed cost with counts and denominators. Keep the fixture clearly labeled and show a measured live report separately. A demo should show one failure, how evidence or review catches it, and what improved or did not. Do not claim production or adoption from a personal project.
 
 ## Portfolio delivery
 

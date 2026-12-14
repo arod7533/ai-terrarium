@@ -52,6 +52,8 @@ No claims of consciousness; no real trading, financial accounts, browser, shell,
 | O05 | Publish via existing GitHub Pages portfolio at proposed /terrarium/ route. | Static viewer renders exported JSON; public project card links to replay and source. |
 | O06 | Public exports include only allowlisted synthetic content, escaped as text, no keys, host details, raw headers or private operational logs. | Tests scan exports; website handles missing/stale data and labels timestamps and run status. |
 
+The 0.2.1 checkpoint is a read-only observer prototype over committed replay records. It uses LangGraph OSS in-process to produce typed, evidence-linked candidate findings, validates factual claims where domain records permit, and routes unsupported or uncertain findings to review. Observer output and review never change the world or enter inhabitant prompts. Record cost/latency and compare against a deterministic summary and a small labeled fixture. Export static approved report data only; a public view never calls the model. Full chronicles and narrator cadence remain 0.5.
+
 ## 5. Optional interventions and experimentation
 
 | ID | Requirement | Acceptance criterion |

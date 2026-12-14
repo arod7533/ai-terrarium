@@ -8,6 +8,10 @@ Release 0.1 stays a single-agent CLI: Python 3.12, uv, Pydantic, pytest, standar
 
 **DBOS Transact is the preferred durable-execution candidate.** Try its MIT-licensed Python library embedded in the same single worker with file-backed SQLite in release 0.2, or sooner as a narrowly scoped spike after approval. It can replace startup recovery, workflow scheduling and completed-step bookkeeping if the tests show a net simplification. It cannot replace Terrarium's world rules, event history, turn IDs, budget ledger or external-call safety. Do not build a reusable in-house scheduler or orchestration framework as a fallback. Use the minimal single-writer runner and explicit resume until DBOS earns adoption. Unattended runs require recovery and cost gates, regardless of runtime.
 
+## Portfolio-driven refinement
+
+Use **LangGraph OSS** as the first deliberately showcased framework, in a small 0.2.1 observer workflow after the first replay, not as the simulator's durability engine. That gives the project a concrete example of graph orchestration, structured evidence, evaluation and human review without operating another service. The durability scores below still apply to the simulation runner. The [observer ADR](adr/005-observer-evals.md) and [roadmap](ROADMAP.md) define the boundary and demo. [Future](https://job-boards.greenhouse.io/future/jobs/4745515005) and [EQT](https://job-boards.greenhouse.io/eqtcorporation/jobs/5475011008?gh_src=2gpd3fg18us) were examples of postings that name agent frameworks alongside evaluation, integration or tool-use skills; they are examples, not a market survey or a promise about job eligibility.
+
 ## Independent judge: durable execution
 
 A separate LLM reviewer assessed the candidates independently before reconciliation with this review, using the same project constraints and checking primary documentation. Ratings are 1–5: 5 direct fit, 3 viable with significant caveats, 1 mismatch. Weights: ZimaOS operations 30%, recovery primitives 30%, fit with a separate domain ledger 20%, open-source licensing 10%, transferable learning 10%. This is one LLM reviewer, not a human assessment, a cross-model consensus, or a measurement of resource use.
@@ -16,7 +20,7 @@ A separate LLM reviewer assessed the candidates independently before reconciliat
 |---|---:|---:|---:|---:|---:|---:|---|
 | DBOS Transact + SQLite | 4 | 5 | 4 | 5 | 5 | 90 | First durability spike |
 | Minimal Python + SQLite | 5 | 3 | 5 | 5 | 4 | 86 | 0.1 baseline and fallback |
-| LangGraph OSS | 4 | 4 | 3 | 5 | 4 | 78 | Later alternate agent runtime, not a second scheduler |
+| LangGraph OSS | 4 | 4 | 3 | 5 | 4 | 78 | Use in the observer; not a second simulation scheduler |
 | Restate | 3 | 5 | 4 | 2 | 4 | 76 | Fallback if service-style orchestration matters and source-available terms are acceptable |
 | Hatchet | 2 | 4 | 3 | 5 | 3 | 64 | Revisit only with real worker/queue needs |
 | Prefect | 2 | 3 | 3 | 5 | 3 | 58 | Better fit for batch jobs than the turn loop |
@@ -29,7 +33,7 @@ The judge's strongest objection: **a workflow checkpoint is not a scientific eve
 - **Restate:** [self-hostable service](https://docs.restate.dev/server), persistent journal/checkpoints and durable service invocations. Separate server plus the Python endpoint/service. The [current server license](https://github.com/restatedev/restate/blob/main/LICENSE) is BUSL 1.1, not OSI open source during the restricted period; its additional grant permits internal and own-workflow use, with version-specific change to Apache 2.0. Do not treat its private-use grant as an open-source license.
 - **Hatchet:** [MIT core](https://github.com/hatchet-dev/hatchet/blob/main/LICENSE), [self-hosted control plane and workers](https://docs.hatchet.run/self-hosting), backed by PostgreSQL; RabbitMQ is optional. Durable tasks and worker coordination solve needs this single-writer simulation does not have yet.
 - **Prefect:** [Apache 2.0](https://github.com/PrefectHQ/prefect), Python flows/tasks, retry policies and persisted results. [Local server](https://docs.prefect.io/v3/how-to-guides/self-hosted/server-cli) can use SQLite; a deployment with workers adds orchestration overhead, and the [full Docker example](https://docs.prefect.io/v3/how-to-guides/self-hosted/server-docker) adds PostgreSQL and Redis. Those are not mandatory for local experimentation. Good candidate for future batch benchmark/export jobs, not the primary domain turn engine.
-- **LangGraph OSS:** [MIT library](https://github.com/langchain-ai/langgraph/blob/main/LICENSE), [checkpointers and stores](https://docs.langchain.com/oss/python/langgraph/persistence), [SQLite checkpoint package](https://pypi.org/project/langgraph-checkpoint-sqlite/); no paid Agent Server required for a library pilot. Good for graph-shaped agent flows, interrupts and checkpoints. Its state snapshots must not become a parallel source of world truth. Compare against the native loop if agent control flow becomes the bottleneck; do not stack it with Pydantic AI and DBOS for the same job.
+- **LangGraph OSS:** [MIT library](https://github.com/langchain-ai/langgraph/blob/main/LICENSE), [checkpointers and stores](https://docs.langchain.com/oss/python/langgraph/persistence), [SQLite checkpoint package](https://pypi.org/project/langgraph-checkpoint-sqlite/); no paid Agent Server required for a library pilot. Good for graph-shaped agent flows, interrupts and checkpoints. Its state snapshots must not become a parallel source of world truth. Use the library for the read-only observer workflow first; do not stack it with Pydantic AI and DBOS for the same job.
 
 ## DBOS adoption gate (after approval)
 
