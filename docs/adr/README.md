@@ -12,3 +12,4 @@ All decisions are proposed, not implemented. Supersede rather than silently edit
 | [006](006-hosting-publication.md) | ZimaOS hosting and static portfolio publication |
 | [007](007-budget-security.md) | Inference budgets and security |
 | [008](008-societies.md) | Finite economy, social rules and interventions |
+| [009](009-durable-execution.md) | Minimal runner first; gate DBOS on a recovery pilot |

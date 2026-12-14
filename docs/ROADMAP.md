@@ -4,12 +4,12 @@ Each phase is a release gate, not a promise about delivery dates. Implement only
 
 | Release | Build | Learn | Exit criterion |
 |---|---|---|---|
-| 0.1 | One agent, typed tools, provider adapter, fake provider | Inference, structured output, tool execution, Pydantic | Agent can act/wait; malformed actions rejected; usage logged |
-| 0.2 | Three agents, rooms/objects, scheduler, SQLite, local feed | Orchestration, state, event sourcing, streaming | 18-turn smoke and 120-turn real run; deterministic replay |
+| 0.1 | One-agent CLI, deterministic reducer, typed outputs/tools, scripted/native provider, minimal SQLite ledger and structured JSON logs | Model APIs, Pydantic, atomic effects, safe budget reservation | 18-decision scripted run and bounded live smoke; validated outputs, zero-inference replay, restart and cost tests |
+| 0.2 | Three agents, rooms/objects, explicit scheduler, FastAPI local feed; optional gated DBOS + SQLite comparison | Multi-agent orchestration, workflow recovery vs. domain replay | 18-turn smoke and 120-turn run; [DBOS pilot](adr/009-durable-execution.md) decides whether it replaces explicit recovery before unattended operation |
 | 0.3 | Private notebook and controlled comparisons | Context engineering, memory, basic evals | Replicated memory comparison with evidence and costs |
-| 0.4 | Five generations, checkpoints, pause/extend, public replay | Lifecycle, durability, deployment | 600 decisions, 15 identities, artifacts persist; publish static replay |
-| 0.5 | Independent narrator, tags, chronicles, experiment UI | Structured extraction, evaluator calibration | Evidence-linked summaries; observer cannot steer agents |
-| 0.6 | FTS5 then semantic/hybrid RAG | Embeddings, retrieval, grounding and evals | Compare retrieval methods over same eligible corpus |
+| 0.4 | Five generations, checkpoints, pause/extend, private ZimaOS deployment, static replay preview | Lifecycle, durability, deployment | 600 decisions, 15 identities, artifacts persist; recovery/cost gate before unattended runs; publish sanitized static replay |
+| 0.5 | Read-only narrator, tags, chronicles, narrative portfolio release; optional offline Pydantic Evals | Structured extraction, OTel where needed, evaluator calibration | Evidence-linked summaries, noninterference and human-labeled validation |
+| 0.6 | FTS5 baseline, optional gated sqlite-vec semantic/hybrid retrieval | Embeddings, scoped retrieval, grounding and evals | Introduce vectors only if measured retrieval lift justifies them on the same eligible corpus |
 | 0.7 | MCP tools/resources, read-only observer interface, optional skills | MCP server/client, scoped permissions, reusable instructions | Direct/MCP parity, denied unauthorized calls |
 | 0.8 | Interventions and checkpoint forks | Human-in-loop, audit, counterfactual experiments | Matched branches with recorded intervention |
 | 0.9 | Six-turn scouts, optional reflection/personas | Delegation, handoffs, lifecycle and context | Bounded scout trace, independent feature toggles |
@@ -51,7 +51,7 @@ terrarium/
 
 ## Suggested first coding session
 
-Create Python project and tests; define world state and a typed action union; implement move/wait and fake provider; add one native model adapter with a small budget; run a scripted fixture then a real 18-turn smoke test when multi-agent scheduling exists. Do not implement RAG, MCP, economy or UI animation in that session.
+After architecture approval, begin with Python/uv/pytest, move/wait, and the scripted 18-turn single-agent loop. Add minimal local persistence and spending controls before live calls; try structured output and native tool calls separately with one provider. The [architecture review](ARCHITECTURE-REVIEW.md) separates required dependencies from optional tooling, with one tool per job. Do not implement the dashboard, deploy to ZimaOS, add a workflow/UI service, or introduce RAG, MCP or economy in 0.1.
 
 ## Portfolio delivery
 

@@ -18,6 +18,8 @@ No claims of consciousness; no real trading, financial accounts, browser, shell,
 
 ## 2. Initial world and runtime
 
+**Release boundary:** 0.1 is a single-agent, two-location CLI with a scripted 18-decision test, pure reducer, atomic local turn ledger, budget gate and one live provider smoke test after limits are verified. W01–W05 below describe the multi-agent world targeted by 0.2 and later phases, not the 0.1 build scope. See the [architecture review](ARCHITECTURE-REVIEW.md).
+
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
 | W01 | Three connected rooms (Commons, Alcove, Annex), six persistent movable objects, public notes. Three identical agents begin together. | Fixture loads deterministically; all objects have stable IDs and valid locations. |
@@ -86,15 +88,15 @@ Begin with four to five connected regions, three resource types (wood, stone, fo
 
 ## 8. Operational requirements
 
-- ZimaOS Docker Compose; persistent SQLite on local disk, WAL, foreign keys, single authoritative writer. Engine and optional API/dashboard services. No direct public inbound connection.
-- Commit action, state changes, scheduler cursor and event atomically. Persist inference attempt IDs and budget reservations before external requests. On uncertain provider outcome, reconcile or conservatively charge; do not claim exactly-once external inference.
+- ZimaOS Docker Compose; persistent SQLite on local disk, WAL, foreign keys, one authoritative writer. One app service by default; FastAPI/private dashboard after 0.1. No direct public inbound connection. No required provider gateway, workflow server, tracing UI or vector server. Pilot [DBOS + SQLite](adr/009-durable-execution.md) before unattended operation; keep it optional until validated on target hardware.
+- Commit action, state changes, scheduler cursor and event atomically under a unique run/generation/turn identity. Persist attempt, reservation and dispatch marker before external requests. If a request might have reached a provider, pause, retain the reservation, and require reconciliation or explicit resolution. Restart must not redispatch ambiguous requests or double-apply actions. Replay reads domain events and makes no model calls; never claim exactly-once external inference.
 - Bounded retries, timeouts, schema errors, rate-limit handling, restart recovery, graceful shutdown, backups and restore tests. Pause on unrecoverable errors or spending limits, not silently change rules.
 - Initial proposed budget $20/month, configurable per-run cap (suggest $2 for five generations) and max calls/tokens/runtime. Track observer, embedding, reflection and retry costs. Use actual provider pricing configuration and reserve estimated maximum before each call. Provider billing may differ; budget is a control target, not a guarantee.
-- One inexpensive model decision call per turn where practical. Python handles deterministic work. Model adapter supports provider substitution; no vendor chosen yet. Synthetic observations only sent externally.
+- One inexpensive model decision call per turn where practical. Python handles deterministic work. Model adapter supports provider substitution; Gemini 3.5 Flash-Lite is the first candidate to verify. Do not silently substitute models within an experiment. Synthetic observations only sent externally.
 - Optional experiment pacing: accelerated or five–ten minutes per decision, simulated time independent of wall time. No continuous unbounded spending.
 - Public publishing is outbound only; initial manual or generation-boundary JSON publication; later object storage polling. Scoped publisher credentials separate from inference secrets; no credentials in repository.
 - Basic pytest, CI, structured logs and deterministic evals from first release; OpenTelemetry and formal evaluation expansion later.
 
 ## 9. Definition of first public milestone
 
-One completed five-generation civilization, replayable from a static website, with actual event-backed narration, configuration, cost and limitations; at least one replicated memory comparison, plus smoke and recovery tests. No need for economy, war, RAG, MCP or scouts to ship the first public milestone. Publish null results too.
+The 0.4 static replay preview may launch without an observer when it has sanitized records. The full public milestone is a completed five-generation civilization with actual event-backed 0.5 narration, replay, configuration, cost and limitations; at least one replicated memory comparison, plus smoke and recovery tests. No need for economy, war, RAG, MCP or scouts to ship the first public milestone. Publish null results too.

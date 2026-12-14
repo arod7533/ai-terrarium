@@ -10,6 +10,7 @@ The project is both a personal learning curriculum in applied AI engineering and
 
 - [Product and system requirements](docs/REQUIREMENTS.md)
 - [Architecture decision records](docs/adr/README.md)
+- [Open-source architecture review and DBOS pilot](docs/ARCHITECTURE-REVIEW.md)
 - [Phased implementation and learning plan](docs/ROADMAP.md)
 - [Experiment and evaluation protocol](docs/EXPERIMENTS.md)
 
