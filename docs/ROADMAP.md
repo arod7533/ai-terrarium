@@ -4,7 +4,7 @@ Each phase is a release gate, not a promise about delivery dates. Implement only
 
 | Release | Build | Learn | Exit criterion |
 |---|---|---|---|
-| 0.1 | One-agent CLI, deterministic reducer, typed outputs/tools, scripted/native provider, minimal SQLite ledger and structured JSON logs | Model APIs, Pydantic, atomic effects, safe budget reservation | 18-decision scripted run and bounded live smoke; validated outputs, zero-inference replay, restart and cost tests |
+| 0.1 | One-agent CLI, deterministic reducer, typed outputs/tools, scripted/OpenRouter adapter, minimal SQLite ledger and structured JSON logs | Model APIs, Pydantic, atomic effects, safe budget reservation | 18-decision scripted run and bounded live smoke; validated outputs, zero-inference replay, restart and cost tests |
 | 0.2 | Three agents, rooms/objects, explicit scheduler, FastAPI local feed; optional gated DBOS + SQLite comparison | Multi-agent orchestration, workflow recovery vs. domain replay | 18-turn smoke and 120-turn run; [DBOS pilot](adr/009-durable-execution.md) decides whether it replaces explicit recovery before unattended operation |
 | 0.2.1 | Small read-only LangGraph observer over a 0.2 replay | Graph state, structured findings, evidence validation, human review and evals | One reproducible report, offline eval fixture, and measured cost/latency; no effect on the simulation |
 | 0.3 | Private notebook and controlled comparisons | Context engineering, memory, basic evals | Replicated memory comparison with evidence and costs |
@@ -82,7 +82,7 @@ terrarium/
 
 ## Suggested first coding session
 
-After architecture approval, begin with Python/uv/pytest, move/wait, and the scripted 18-turn single-agent loop. Add minimal local persistence and spending controls before live calls; try structured output and native tool calls separately with one provider. The [architecture review](ARCHITECTURE-REVIEW.md) separates required dependencies from optional tooling, with one tool per job. Do not implement the dashboard, deploy to ZimaOS, add a workflow/UI service, or introduce RAG, MCP or economy in 0.1.
+After architecture approval, begin with Python/uv/pytest, move/wait, and the scripted 18-turn single-agent loop. Add minimal local persistence and spending controls before live calls; try structured output and native tool calls separately. Develop keyless, then use the approved private ZimaOS runner with the [OpenRouter model-selection smoke](MODEL-STRATEGY.md) if approval/access are in place. Keep the first demo scripted and independent of hosting. The [architecture review](ARCHITECTURE-REVIEW.md) separates required dependencies from optional tooling, with one tool per job. Do not implement the dashboard, deploy to ZimaOS, add a workflow/UI service, or introduce RAG, MCP or economy in 0.1.
 
 ## 0.2.1 portfolio and learning checkpoint
 

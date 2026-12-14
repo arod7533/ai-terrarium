@@ -1,6 +1,6 @@
 # Experiment and evaluation protocol
 
-Read the proposed [research protocol](research/RESEARCH-QUESTIONS.md) for the full matched turnover design, independent lineage units, note-access and sham controls, held-out performance distinction and budget measurement plan. Freeze the primary analysis before running expensive batches.
+Read the proposed [research protocol](research/RESEARCH-QUESTIONS.md) for the full matched turnover design, independent lineage units, note-access and sham controls, held-out performance distinction and budget measurement plan. Freeze the primary analysis before running expensive batches. Treat model profile (family, route, reasoning mode and context bounds) as an experimental variable; use the [model benchmark and frozen routing protocol](MODEL-STRATEGY.md) for compatibility, actual ledger outcomes and independent paired comparisons. No silent substitution. Founder/successor model swaps are later crossed treatments with explicit archive controls, not evidence of causal family traits.
 
 ## Baseline and first comparisons
 
