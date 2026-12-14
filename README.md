@@ -23,7 +23,7 @@ Can useful practices and world-specific knowledge survive complete cohort replac
 
 ## Status
 
-Release 0.1 is in progress: typed world rules, a bounded 18-decision scripted CLI, SQLite persistence, resume and read-only replay are implemented for Room A and Room B. A separate inference-ledger API supports budget reservations and conservative dispatch recovery, tested with a fake provider. Live inference, world-loop integration and complete spending controls remain unimplemented. No live experiments or empirical social results are claimed.
+Release 0.1 is in progress: typed world rules, bounded 18-decision scripted/fake-provider CLIs, SQLite persistence, resume and read-only replay are implemented for Room A and Room B. The fake-provider world loop uses inference reservations, persisted responses and conservative dispatch recovery. Live inference and complete spending controls remain unimplemented. No live experiments or empirical social results are claimed.
 
 ### Run the first checkpoint
 
@@ -38,6 +38,8 @@ The demo emits JSONL decision records and a summary: 6 moves, 6 waits, 3 rejecte
 For persistent runs, resume/replay commands and the crash-recovery demonstration, see [checkpoint 2](docs/checkpoints/002-persistence-recovery.md).
 
 For fake-provider billing, budget reservations and uncertain dispatch recovery, see [checkpoint 3](docs/checkpoints/003-inference-ledger.md).
+
+For the integrated fake-provider CLI and recovery between response settlement and world commit, see [checkpoint 4](docs/checkpoints/004-provider-world-integration.md).
 
 ## Principles
 

@@ -1,4 +1,4 @@
-"""Bounded scripted decisions; JSONL output is diagnostic, not durable storage."""
+"""Bounded scripted and fake-provider decisions with diagnostic JSONL output."""
 
 import json
 from collections import Counter
@@ -55,7 +55,7 @@ def resolve_decision(run_id, decision, state, previous_result, proposal):
         "agent_id": "agent_1", "provider": "scripted", "context": context,
         "proposal": proposal, "result": result,
         "state_before": before.model_dump(), "state_after": state.model_dump(),
-        "model_calls": 0, "inference_cost_usd": 0,
+        "model_calls": 0, "inference_cost_microdollars": 0,
     }
 
 
@@ -73,14 +73,18 @@ def scripted_run() -> list[dict]:
     return records
 
 
-def summarize(records: list[dict]) -> dict:
+def summarize(records: list[dict], metadata: dict) -> dict:
+    """Aggregate provider-independent accounting; metadata also covers empty runs."""
+    microdollars = sum(record["inference_cost_microdollars"] for record in records)
     return {
         "type": "summary",
-        "source": "scripted_fixture",
+        "provider": metadata["provider"],
+        "synthetic": metadata["synthetic"],
         "decisions": len(records),
         "outcomes": dict(Counter(record["result"]["status"] for record in records)),
         "model_calls": sum(record["model_calls"] for record in records),
-        "inference_cost_usd": sum(record["inference_cost_usd"] for record in records),
+        "inference_cost_microdollars": microdollars,
+        "inference_cost_usd": microdollars / 1_000_000,
     }
 
 
@@ -96,18 +100,35 @@ def main() -> None:
         command.add_argument("--run-id", required=True)
         if name != "replay":
             command.add_argument("--steps", type=int, default=18)
+        if name == "run":
+            command.add_argument("--provider", choices=("scripted", "fake"), default="scripted")
+            command.add_argument("--month", help="Explicit accounting period for fake inference, e.g. 2026-12")
     args = parser.parse_args()
     if args.command is None:
         records = scripted_run()
+        metadata = {"provider": "scripted", "synthetic": True}
     else:
         if args.command != "replay" and args.steps < 0:
             parser.error("--steps must be nonnegative")
         with Store(args.db, readonly=args.command == "replay") as store:
             if args.command == "run":
-                store.create_run(args.run_id)
+                if args.provider == "fake":
+                    if not args.month:
+                        parser.error("--month is required for fake-provider runs")
+                    from terrarium.provider_loop import create_fake_run
+                    create_fake_run(store, args.run_id, args.month)
+                else:
+                    store.create_run(args.run_id)
             if args.command != "replay":
-                store.advance(args.run_id, args.steps)
+                config = json.loads(store._run(args.run_id)["manifest"])
+                if config["provider"] == "fake-fixture-v1":
+                    from terrarium.provider_loop import advance_fake_run
+                    advance_fake_run(store, args.run_id, args.steps)
+                else:
+                    store.advance(args.run_id, args.steps)
             records = store.replay(args.run_id)
+            config = json.loads(store._run(args.run_id)["manifest"])
+            metadata = {"provider": config["provider"], "synthetic": config.get("synthetic", True)}
     for record in records:
         print(json.dumps(record))
-    print(json.dumps(summarize(records)))
+    print(json.dumps(summarize(records, metadata)))

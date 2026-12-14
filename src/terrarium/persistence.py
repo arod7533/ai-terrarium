@@ -76,6 +76,44 @@ class Store:
             raise ValueError(f"Unknown run: {run_id}")
         return row
 
+    def commit_inference_decision(self, record, fault=lambda boundary: None):
+        """Atomically apply a settled response once, without external I/O."""
+        self.connection.execute("BEGIN IMMEDIATE")
+        try:
+            run = self._run(record["run_id"])
+            existing = self.connection.execute(
+                "SELECT record FROM decisions WHERE run_id=? AND decision_id=?",
+                (record["run_id"], record["decision_id"]),
+            ).fetchone()
+            if existing:
+                if json.loads(existing["record"]) != record:
+                    raise ValueError("Committed decision differs")
+                self.connection.rollback()
+                return
+            attempt = self.connection.execute(
+                "SELECT * FROM inference_attempts WHERE attempt_id=?", (record["attempt_id"],)
+            ).fetchone()
+            if (attempt is None or attempt["status"] != "settled"
+                    or attempt["run_id"] != record["run_id"]
+                    or attempt["decision_id"] != record["decision_id"]
+                    or json.loads(attempt["response"])["proposal"] != record["proposal"]
+                    or attempt["actual"] != record["inference_cost_microdollars"]):
+                raise ValueError("World decision requires matching settled inference")
+            if (run["cursor"] + 1 != record["decision_id"]
+                    or json.loads(run["state"]) != record["state_before"]):
+                raise ValueError("World state changed before decision commit")
+            self.connection.execute("INSERT INTO decisions VALUES (?,?,?,?)", (
+                record["run_id"], record["decision_id"], encode(record), state_hash(record["state_after"])))
+            fault("after_world_insert")
+            self.connection.execute("UPDATE runs SET state=?,cursor=? WHERE run_id=?", (
+                encode(record["state_after"]), record["decision_id"], record["run_id"]))
+            fault("before_world_commit")
+            self.connection.commit()
+        except BaseException:
+            self.connection.rollback()
+            raise
+        fault("after_world_commit")
+
     def advance(self, run_id, steps=18, fault=lambda boundary: None):
         """Commit up to steps NEW decisions; fault is a test-only crash hook."""
         if steps < 0:
@@ -129,6 +167,11 @@ class Store:
                         or state_hash(record["state_after"]) != row["state_hash"]):
                     raise ValueError("Decision ledger integrity check failed")
                 state = record["state_after"]
+                # Earlier scripted records used a zero-valued display currency field.
+                if ("inference_cost_microdollars" not in record
+                        and record.get("provider") == "scripted"
+                        and record.get("inference_cost_usd") == 0):
+                    record["inference_cost_microdollars"] = 0
                 records.append(record)
             if len(records) != run["cursor"] or state != json.loads(run["state"]):
                 raise ValueError("Materialized state/cursor differs from ledger")

@@ -67,12 +67,15 @@ class InferenceLedger:
             self.db.rollback()
             raise
 
-    def configure(self, run_id, month, monthly_cap, run_cap):
+    def configure(self, run_id, month, monthly_cap, run_cap, run_manifest=None):
         """Create immutable limits; month is an explicitly selected accounting period."""
         money(monthly_cap)
         money(run_cap)
         monthly_id, run_budget = f"month:{month}", f"run:{run_id}"
         with self.transaction():
+            if run_manifest is not None:
+                self.db.execute("INSERT INTO runs VALUES (?,?,?,0)",
+                                (run_id, encode(run_manifest), encode(run_manifest["initial_state"])))
             for key, cap in ((monthly_id, monthly_cap), (run_budget, run_cap)):
                 self.db.execute("INSERT OR IGNORE INTO inference_budgets VALUES (?,?)", (key, cap))
                 if self.db.execute("SELECT cap FROM inference_budgets WHERE budget_id=?", (key,)).fetchone()[0] != cap:

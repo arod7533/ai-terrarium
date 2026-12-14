@@ -1,0 +1,104 @@
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from terrarium.inference import FakeProvider, InferenceLedger, Paused
+from terrarium.persistence import Store
+from terrarium.provider_loop import FixtureProvider, advance_fake_run, create_fake_run
+
+
+def test_fake_loop_bills_rejections_and_preserves_context(tmp_path):
+    with Store(tmp_path / "world.sqlite") as store:
+        create_fake_run(store, "demo", "2026-12")
+        provider = FixtureProvider()
+        records = advance_fake_run(store, "demo", provider=provider)
+        assert len(records) == provider.calls == 18
+        assert records[2]["result"]["status"] == "rejected"
+        assert records[3]["result"]["status"] == "invalid_output"
+        for index, record in enumerate(records):
+            assert record["inference_cost_microdollars"] == 30
+            attempt = InferenceLedger(store).attempt(record["attempt_id"])
+            assert json.loads(attempt["request"])["context"] == record["context"]
+            if index:
+                assert record["context"]["previous_result"] == records[index - 1]["result"]
+        assert InferenceLedger(store).budget_status("demo")["run_budget"]["actual"] == 540
+        assert advance_fake_run(store, "demo", provider=provider) == records
+        assert provider.calls == 18
+
+
+@pytest.mark.parametrize("boundary,committed,status", [
+    ("after_prepare", 0, "prepared"),
+    ("after_dispatch_marker", 0, "dispatched"),
+    ("after_provider_response", 0, "dispatched"),
+    ("after_settlement", 0, "settled"),
+    ("before_world_transaction", 0, "settled"),
+    ("after_world_insert", 0, "settled"),
+    ("before_world_commit", 0, "settled"),
+    ("after_world_commit", 1, "settled"),
+])
+def test_process_crash_between_inference_and_world(tmp_path, boundary, committed, status):
+    path = tmp_path / "world.sqlite"
+    with Store(path) as store:
+        create_fake_run(store, "demo", "2026-12")
+    code = """
+import os, sys
+from terrarium.persistence import Store
+from terrarium.provider_loop import advance_fake_run
+def crash(boundary):
+    if boundary == sys.argv[2]:
+        os._exit(73)
+with Store(sys.argv[1]) as store:
+    advance_fake_run(store, 'demo', steps=1, fault=crash)
+"""
+    process = subprocess.run([sys.executable, "-c", code, str(path), boundary],
+        env={**os.environ, "PYTHONPATH": str(Path("src").resolve())},
+        capture_output=True, text=True, timeout=10)
+    assert process.returncode == 73, process.stderr
+    with Store(path) as store:
+        ledger = InferenceLedger(store)
+        assert len(store.replay("demo")) == committed
+        assert ledger.attempt("demo:1")["status"] == status
+        provider = FixtureProvider()
+        if status == "dispatched":
+            with pytest.raises(Paused):
+                advance_fake_run(store, "demo", provider=provider)
+            assert provider.calls == 0
+            assert store.replay("demo") == []
+            assert ledger.budget_status("demo")["run_budget"]["reserved"] == 80
+        else:
+            # Finish decision 1 only, using its response when already settled.
+            if not committed:
+                advance_fake_run(store, "demo", steps=1, provider=provider)
+            records = store.replay("demo")
+            assert len(records) == 1
+            assert provider.calls == (1 if status == "prepared" else 0)
+            assert records[0]["state_after"] == {"location": "room_b"}
+            assert ledger.budget_status("demo")["run_budget"]["actual"] == 30
+            store.commit_inference_decision(records[0])
+            assert store.replay("demo") == records
+
+
+def test_budget_pause_happens_before_provider_and_world_effect(tmp_path):
+    with Store(tmp_path / "world.sqlite") as store:
+        create_fake_run(store, "demo", "2026-12", run_cap=100)
+        provider = FixtureProvider()
+        with pytest.raises(Paused, match="Insufficient"):
+            advance_fake_run(store, "demo", provider=provider)
+        assert provider.calls == 1
+        assert len(store.replay("demo")) == 1
+
+
+def test_timeout_does_not_advance_world(tmp_path):
+    with Store(tmp_path / "world.sqlite") as store:
+        create_fake_run(store, "demo", "2026-12")
+        provider = FakeProvider(timeout=True)
+        with pytest.raises(TimeoutError):
+            advance_fake_run(store, "demo", provider=provider)
+        assert store.replay("demo") == []
+        with pytest.raises(Paused):
+            advance_fake_run(store, "demo", provider=provider)
+        assert provider.calls == 1
