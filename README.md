@@ -1,10 +1,12 @@
-# Terrarium
+# Terrarium: An AI Society Simulator
 
-**A living laboratory for artificial societies.**
+**Independent agents. Persistent worlds. Evolving civilizations.**
+
+Terrarium is an experiment in what AI agents do together and what they leave behind for the next generation.
 
 Terrarium is a Python-based experimental platform where independent LLM agents inhabit a persistent, resource-constrained simulated world. They may communicate, act, preserve knowledge and eventually create institutions, trade and contest territory. No story is scripted; the baseline assigns no goal, reward, persona or social role.
 
-The project is both a personal learning curriculum in applied AI engineering and a public portfolio showcase. The simulation runs privately on ZimaOS; visitors observe published histories and replays on the existing static portfolio website.
+The project is both a personal learning curriculum in applied AI engineering and a public portfolio showcase. The plan is to run the simulation privately on ZimaOS and share published histories and replays on the existing static portfolio website.
 
 ## Start here
 

@@ -76,4 +76,4 @@ Compare with a deterministic event summary and a small human-labeled set. Includ
 
 ## Portfolio delivery
 
-First public release before advanced social mechanics. Add a project card to the existing portfolio only after real results exist. A 90-second demo: premise (10s), early behavior (15s), evidence of a convention or inactivity (15s), world change (15s), comparison (20s), trace/cost/source (15s). Use real data and disclose edited playback speed. Future résumé claims must reflect implemented features only.
+First public release before advanced social mechanics. Use **Terrarium: An AI Society Simulator** as the display title with the existing proposed portfolio route. Add a project card to the existing portfolio only after real results exist. A 90-second demo: premise (10s), early behavior (15s), evidence of a convention or inactivity (15s), world change (15s), comparison (20s), trace/cost/source (15s). Use real data and disclose edited playback speed. Future résumé claims must reflect implemented features only.
