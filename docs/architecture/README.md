@@ -22,4 +22,6 @@ The scripted CLI is a deterministic fixture path that bypasses inference account
 
 These guides explain the current structure. [ADRs](../adr/README.md) capture decisions and alternatives, many still proposed. [Checkpoints](../checkpoints/005-provider-adapters.md) capture implementation evidence and learning. The [roadmap](../ROADMAP.md) describes future release gates. A diagram of a planned feature is labeled **planned** and is not implementation evidence.
 
+The [independent review and resolution](../reviews/2026-12-13-implementation-review.md) and [hardening checkpoint](../checkpoints/006-review-hardening.md) show how the boundaries were challenged and corrected after the initial implementation.
+
 When changing a component boundary, transaction, state machine or agent context policy, update the relevant diagram and explanation with the code. Keep a short limitation next to any guarantee.

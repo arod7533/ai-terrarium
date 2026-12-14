@@ -5,7 +5,6 @@ import json
 from terrarium.inference import InferenceLedger
 from terrarium.decisions import build_context, resolve_decision
 from terrarium.providers.base import Provider
-from terrarium.world import WorldState
 
 
 def create_provider_run(store, run_id, provider: Provider, month, monthly_cap, run_cap):
@@ -19,13 +18,14 @@ def advance_provider_run(store, run_id, provider: Provider, steps=18, fault=lamb
     if config != provider.manifest():
         raise ValueError("Run configuration differs from provider runtime")
     ledger = InferenceLedger(store)
+    store.replay(run_id)  # Verify history once before scheduling, not once per decision.
     for _ in range(steps):
-        records = store.replay(run_id)
-        decision = len(records) + 1
+        snapshot = store.snapshot(run_id)
+        decision = snapshot["cursor"] + 1
         if decision > config["decision_limit"]:
             break
-        state = WorldState.model_validate(records[-1]["state_after"] if records else config["initial_state"])
-        previous = records[-1]["result"] if records else None
+        state = snapshot["state"]
+        previous = snapshot["previous"]
         context = build_context(state, previous)
         request = provider.build_request(context, decision)
         attempt_id = f"{run_id}:{decision}"

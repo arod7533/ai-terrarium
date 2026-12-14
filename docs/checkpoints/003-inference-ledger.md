@@ -4,6 +4,8 @@
 
 The inference ledger is a separate lifecycle from a committed world decision, in the same local SQLite database. It does not yet drive the simulation or contact OpenRouter. `InferenceLedger` creates additive, namespaced tables without changing the existing world schema. Its API configures a shared accounting-period budget and a per-run budget, reserves funds, dispatches a provider callback, and persists the response and confirmed usage. Existing world-only databases remain usable. Initialize this API only on a writable store.
 
+This checkpoint records the initial implementation. The subsequent [hardening checkpoint](006-review-hardening.md) adds schema-versioned migration, isolated synthetic/hosted budgets, received-evidence persistence and run-wide accounting. The integrated loop and mocked OpenRouter adapter now exist; live operation remains unqualified.
+
 Money uses integer microdollars: 1,000,000 units = $1. Floating-point arithmetic is unsuitable for admission accounting. Caps are immutable once configured. The caller explicitly supplies the accounting month; automatic rollover and cross-month runs are not supported yet. Role and token/call/runtime limits remain future gates.
 
 ## Attempt lifecycle

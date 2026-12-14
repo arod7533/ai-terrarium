@@ -35,7 +35,7 @@ Arrows show calls/data dependencies, not deployment services. These are Python m
 | [providers/base.py](../../src/terrarium/providers/base.py) | Provider protocol and normalized result | Provider wire formats spreading into domain code |
 | [providers/openrouter.py](../../src/terrarium/providers/openrouter.py) | HTTP request format, catalog preflight, reservation estimate, response normalization | Silent fallback, unsupported parameters, missing billing evidence |
 | [inference.py](../../src/terrarium/inference.py) | Reservations, dispatch markers, settlement and admission pauses | Duplicate paid dispatch after an uncertain request |
-| [persistence.py](../../src/terrarium/persistence.py) | Atomic world commits, cursor, history verification and replay | Partial world updates or duplicate decision identities |
+| [persistence.py](../../src/terrarium/persistence.py) | Verified atomic world commits, bounded snapshots, cursor, replay and read-only accounting summaries | Fabricated effects, partial world updates or duplicate decision identities |
 | [fixtures.py](../../src/terrarium/fixtures.py) | Scripted proposals, synthetic prices and injected failures | Test behavior becoming a hidden production policy |
 
 ## Trust boundaries

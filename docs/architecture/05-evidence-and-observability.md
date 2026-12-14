@@ -37,13 +37,15 @@ Scripted counts are fixture coverage, not empirical agent success rates. Synthet
 |---|---|---|
 | Run manifest, current state and cursor | `runs` | Identify the configuration and committed progress |
 | Permitted context, proposal, outcome, before/after state | `decisions.record` | Explain the actual world effect |
-| Exact request, reservation, response, cost and latency | `inference_attempts` | Explain dispatch, billing and recovery |
+| Exact request, reservation, received evidence, interpreted response, pause reason, cost and latency | `inference_attempts` | Explain dispatch, billing and recovery |
 | Reservation/dispatch/settlement events | `inference_audit` | Inspect the attempt lifecycle |
 | JSONL terminal records and summary | stdout | Convenient inspection, not recovery authority |
 
 Run IDs group an experiment; decision IDs locate scheduled world steps; attempt IDs identify requests; provider receipt IDs help reconcile external billing. The committed world record links them. The hosted adapter also retains content/tool/refusal output, finish reason and available routing evidence, excluding hidden reasoning and authorization headers.
 
-A routing mismatch with known cost is stored and paused. Missing billing leaves the attempt unresolved with its reservation held. Neither should be disguised as a voluntary wait. Private raw records still require a public-export allowlist before publication.
+A routing mismatch with known cost is stored and paused. Missing billing leaves the attempt unresolved with its receipt/output preserved and reservation held. Neither should be disguised as a voluntary wait. Private received records still require a public-export allowlist before publication.
+
+Database-backed summaries report run-wide attempts, confirmed charges, reserved funds and accounting pauses, even when no world action committed. Committed-decision cost is a separate field. Without a ledger, summaries explicitly label costs as `committed_decisions`. Dispatched-attempt counts (and the summary's hosted `model_calls` count) reflect local dispatch markers: they do not prove how many requests a provider received or billed. The `paused` accounting flag covers unresolved/blocked attempts; it is not a complete persisted run-status model or a prediction that the next reservation will fit.
 
 ## What to measure next
 

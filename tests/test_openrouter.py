@@ -4,7 +4,6 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
-from openai import APIStatusError
 from openai import APITimeoutError
 
 from terrarium.inference import InferenceLedger, Paused
@@ -19,7 +18,7 @@ MODEL = "example/model-v1"
 CATALOG = {"data": {"id": MODEL, "endpoints": [{
     "tag": "example/fp16", "provider_name": "Example", "model_id": MODEL,
     "status": 0, "context_length": 4096, "max_completion_tokens": 1024,
-    "supported_parameters": ["max_tokens", "reasoning", "response_format", "tools", "tool_choice"],
+    "supported_parameters": ["max_tokens", "reasoning", "response_format", "structured_outputs", "tools", "tool_choice"],
     "pricing": {"prompt": "0.000001", "completion": "0.000002", "request": "0", "image": "0"},
 }]}}
 
@@ -96,13 +95,14 @@ def test_native_tools_mode_is_separate(tmp_path):
         assert {tool["function"]["name"] for tool in request["tools"]} == {"move", "wait"}
 
 
-@pytest.mark.parametrize("content", ['broken json', '{"action":{"kind":"move"}}',
-    '{"action":{"kind":"move","destination":"room_c"}}'])
-def test_bad_model_output_is_billed_but_does_not_mutate_world(tmp_path, content):
+@pytest.mark.parametrize("content,expected", [('broken json', 'invalid_output'),
+    ('{"action":{"kind":"move"}}', 'invalid_output'),
+    ('{"action":{"kind":"move","destination":"room_c"}}', 'rejected')])
+def test_bad_model_output_is_billed_but_does_not_mutate_world(tmp_path, content, expected):
     provider, _ = adapter(reply=completion(content))
     with run_one(tmp_path, provider) as store:
         record = advance_provider_run(store, "demo", provider, steps=1)[0]
-        assert record["result"]["status"] in ("invalid_output", "rejected")
+        assert record["result"]["status"] == expected
         assert record["state_after"] == record["state_before"]
         assert record["inference_cost_microdollars"] == 41
         assert record["provider_metadata"]["output"]["content"] == content
@@ -125,22 +125,29 @@ def test_uncertain_billing_or_routing_pauses_without_world_effect(tmp_path, fail
         response["openrouter_metadata"]["pipeline"] = [{"type": "context_compression"}]
     provider, calls = adapter(reply=response)
     with run_one(tmp_path, provider) as store:
-        with pytest.raises((ValueError, Paused)):
+        with pytest.raises(Paused):
             advance_provider_run(store, "demo", provider, steps=1)
         assert store.replay("demo") == []
         ledger = InferenceLedger(store)
         with pytest.raises(Paused):
             advance_provider_run(store, "demo", provider, steps=1)
         assert len([call for call in calls if call.method == "POST"]) == 1
+        attempt = ledger.attempt("demo:1")
+        assert json.loads(attempt["received_evidence"])["id"] == "gen-fixture"
+        assert json.loads(attempt["response"])["provider_request_id"] == "gen-fixture"
         if failure != "missing_cost":
-            assert ledger.attempt("demo:1")["actual"] == 41
+            assert attempt["actual"] == 41
+        else:
+            assert attempt["actual"] is None
+            assert attempt["status"] == "dispatched"
+            assert ledger.budget_status("demo")["run_budget"]["reserved"] == 4352
         assert ledger.budget_status("demo")["run_budget"]["paused"]
 
 
 def test_http_error_never_retries_or_advances_world(tmp_path):
     provider, calls = adapter(status=503, reply={"error": {"message": "fixture unavailable"}})
     with run_one(tmp_path, provider) as store:
-        with pytest.raises(APIStatusError):
+        with pytest.raises(Paused):
             advance_provider_run(store, "demo", provider, steps=1)
         assert len([call for call in calls if call.method == "POST"]) == 1
         assert store.replay("demo") == []
@@ -225,3 +232,186 @@ def test_shared_runtime_does_not_import_fixtures():
     subprocess.run([sys.executable, "-c", "import sys; import terrarium.provider_loop; "
                     "import terrarium.providers.openrouter; assert 'terrarium.fixtures' not in sys.modules"],
                    env={**os.environ, "PYTHONPATH": str(Path("src").resolve())}, check=True, timeout=10)
+
+
+@pytest.mark.parametrize("failure", ["missing_id", "empty_id", "wrong_type", "missing_function"])
+def test_incomplete_tool_envelope_never_publishes_partial_proposal(tmp_path, failure):
+    response = completion(None)
+    response["choices"][0]["finish_reason"] = "tool_calls"
+    call = {"id": "call-1", "type": "function", "function": {
+        "name": "move", "arguments": '{"destination":"room_b"}'}}
+    if failure == "missing_id":
+        del call["id"]
+    elif failure == "empty_id":
+        call["id"] = ""
+    elif failure == "wrong_type":
+        call["type"] = "unknown"
+    else:
+        del call["function"]
+    response["choices"][0]["message"]["tool_calls"] = [call]
+    provider, _ = adapter(mode="tools", reply=response)
+    with run_one(tmp_path, provider) as store:
+        record = advance_provider_run(store, "demo", provider, steps=1)[0]
+        assert record["result"]["status"] == "invalid_output"
+        assert record["state_after"] == {"location": "room_a"}
+        assert record["inference_cost_microdollars"] == 41
+
+
+@pytest.mark.parametrize("failure", ["null_endpoints", "null_available", "bad_usage", "bad_cost"])
+def test_malformed_evidence_is_retained_without_losing_known_cost(tmp_path, failure):
+    response = completion()
+    if failure == "null_endpoints":
+        response["openrouter_metadata"]["endpoints"] = None
+    elif failure == "null_available":
+        response["openrouter_metadata"]["endpoints"]["available"] = None
+    elif failure == "bad_usage":
+        del response["usage"]["total_tokens"]
+    else:
+        response["usage"]["cost"] = -1
+    provider, calls = adapter(reply=response)
+    with run_one(tmp_path, provider) as store:
+        with pytest.raises(Paused):
+            advance_provider_run(store, "demo", provider, steps=1)
+        attempt = InferenceLedger(store).attempt("demo:1")
+        received = json.loads(attempt["received_evidence"])
+        assert received["id"] == "gen-fixture"
+        assert received["choices"][0]["message"]["content"] == response["choices"][0]["message"]["content"]
+        assert attempt["actual"] == (None if failure == "bad_cost" else 41)
+        assert store.replay("demo") == []
+        with pytest.raises(Paused):
+            advance_provider_run(store, "demo", provider, steps=1)
+        assert len([call for call in calls if call.method == "POST"]) == 1
+
+
+def test_nonreasoning_endpoint_and_omitted_request_fee_are_supported():
+    catalog = deepcopy(CATALOG)
+    entry = catalog["data"]["endpoints"][0]
+    entry["supported_parameters"].remove("reasoning")
+    del entry["pricing"]["request"]
+    provider, _ = adapter(catalog=catalog)
+    request = provider.build_request(build_context(WorldState(), None), 1)
+    assert "reasoning" not in request
+    assert request["provider"]["max_price"]["request"] == 0
+    assert provider.reservation(request) == 4352
+
+
+def test_recorded_public_catalog_contract_without_invented_fee_or_reasoning():
+    from pathlib import Path
+    catalog = json.loads((Path(__file__).parent / "fixtures/openrouter_catalog_mistral.json").read_text())
+    calls = []
+    def handler(request):
+        calls.append(request)
+        assert request.method == "GET"
+        return httpx.Response(200, json=catalog)
+    client = client_for("fixture-key-not-real", httpx.Client(transport=httpx.MockTransport(handler)))
+    provider = OpenRouterProvider.preflight(client,
+        model="mistralai/mistral-small-3.2-24b-instruct", endpoint="deepinfra/fp8", mode="structured",
+        prompt_ceiling="0.000000075", completion_ceiling="0.0000002")
+    request = provider.build_request(build_context(WorldState(), None), 1)
+    assert "reasoning" not in request
+    assert request["provider"]["only"] == ["deepinfra/fp8"]
+    assert provider.reservation(request) == 9626
+    assert len(calls) == 1  # Catalog-only transport, no paid request.
+
+
+@pytest.mark.parametrize("field,value", [("prompt", None), ("completion", "unknown"), ("request", None)])
+def test_unknown_or_null_price_is_an_actionable_preflight_failure(field, value):
+    catalog = deepcopy(CATALOG)
+    catalog["data"]["endpoints"][0]["pricing"][field] = value
+    with pytest.raises(PreflightError, match="pricing"):
+        adapter(catalog=catalog)
+
+
+def test_pause_summary_includes_billed_attempt_without_world_decision(tmp_path):
+    from terrarium.runner import summarize
+    response = completion()
+    response["provider"] = "Different"
+    provider, _ = adapter(reply=response)
+    with run_one(tmp_path, provider) as store:
+        with pytest.raises(Paused):
+            advance_provider_run(store, "demo", provider, steps=1)
+    with Store(tmp_path / "world.sqlite", readonly=True) as store:
+        summary = summarize(store.replay("demo"), provider.manifest(), store.inference_summary("demo"))
+        assert summary["decisions"] == 0
+        assert summary["inference_cost_microdollars"] == 41
+        assert summary["committed_decision_cost_microdollars"] == 0
+        assert summary["dispatched_attempts"] == 1
+        assert summary["cost_scope"] == "run_attempts"
+        assert summary["paused"] is True
+
+
+@pytest.mark.parametrize("boundary", ["after_receipt", "after_provider_response"])
+def test_crash_after_receipt_recovers_without_another_http_post(tmp_path, boundary):
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    provider, _ = adapter()
+    path = tmp_path / "world.sqlite"
+    with run_one(tmp_path, provider):
+        pass
+    code = """
+import json, os, runpy, sys
+from terrarium.persistence import Store
+from terrarium.provider_loop import advance_provider_run
+ns = runpy.run_path('tests/test_openrouter.py')
+def crash(boundary):
+    if boundary == sys.argv[2]:
+        os._exit(74)
+with Store(sys.argv[1]) as store:
+    provider, _ = ns['adapter'](pinned=json.loads(store._run('demo')['manifest']))
+    advance_provider_run(store, 'demo', provider, steps=1, fault=crash)
+"""
+    result = subprocess.run([sys.executable, "-c", code, str(path), boundary],
+        env={**os.environ, "PYTHONPATH": str(Path("src").resolve())}, capture_output=True, text=True, timeout=10)
+    assert result.returncode == 74, result.stderr
+    recovered, calls = adapter(pinned=provider.manifest())
+    with Store(path) as store:
+        assert store.replay("demo") == []
+        assert InferenceLedger(store).attempt("demo:1")["received_evidence"] is not None
+        record = advance_provider_run(store, "demo", recovered, steps=1)[0]
+        assert record["result"]["status"] == "moved"
+        assert record["inference_cost_microdollars"] == 41
+        assert not [call for call in calls if call.method == "POST"]
+
+
+def test_http_error_preserves_generation_header_and_excludes_hidden_fields(tmp_path):
+    provider, _ = adapter()
+    calls = []
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(503, headers={"x-generation-id": "gen-error-receipt"}, json={
+            "error": {"message": "private diagnostic not allowlisted"},
+            "usage": {"cost": 0.0000401, "prompt_tokens": 20, "completion_tokens": 10, "total_tokens": 30},
+            "choices": [{"finish_reason": "stop", "message": {"content": "visible content",
+                "reasoning": "hidden reasoning must not persist"}}]})
+    provider.client = client_for("fixture-key-not-real", httpx.Client(transport=httpx.MockTransport(handler)))
+    with run_one(tmp_path, provider) as store:
+        with pytest.raises(Paused):
+            advance_provider_run(store, "demo", provider, steps=1)
+        attempt = InferenceLedger(store).attempt("demo:1")
+        assert attempt["actual"] == 41
+        assert json.loads(attempt["received_evidence"])["id"] == "gen-error-receipt"
+        assert "hidden reasoning must not persist" not in attempt["received_evidence"]
+        assert "private diagnostic not allowlisted" not in attempt["received_evidence"]
+        assert "fixture-key-not-real" not in attempt["received_evidence"]
+        assert store.replay("demo") == []
+        assert len(calls) == 1
+
+
+def test_nested_response_evidence_excludes_unknown_tool_and_usage_fields(tmp_path):
+    response = completion(None)
+    response["choices"][0]["finish_reason"] = "tool_calls"
+    response["choices"][0]["message"]["tool_calls"] = [{"id": "call-1", "type": "function",
+        "reasoning": "hidden call annotation", "function": {"name": "wait", "arguments": "{}",
+            "reasoning": "hidden function annotation"}}]
+    response["usage"]["completion_tokens_details"] = {"reasoning_tokens": 4, "reasoning": "hidden token annotation"}
+    provider, _ = adapter(mode="tools", reply=response)
+    with run_one(tmp_path, provider) as store:
+        record = advance_provider_run(store, "demo", provider, steps=1)[0]
+        received = InferenceLedger(store).attempt("demo:1")["received_evidence"]
+        assert "hidden call annotation" not in received
+        assert "hidden function annotation" not in received
+        assert "hidden token annotation" not in received
+        assert record["usage"]["completion_tokens_details"]["reasoning_tokens"] == 4
+        assert record["result"]["status"] == "waited"

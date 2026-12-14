@@ -77,6 +77,28 @@ class Store:
             raise ValueError(f"Unknown run: {run_id}")
         return row
 
+    def _previous(self, run):
+        if run["cursor"] == 0:
+            return None
+        row = self.connection.execute("SELECT record FROM decisions WHERE run_id=? AND decision_id=?",
+                                      (run["run_id"], run["cursor"])).fetchone()
+        if row is None:
+            raise ValueError("Missing decision at committed cursor")
+        record = json.loads(row[0])
+        if record["state_after"] != json.loads(run["state"]):
+            raise ValueError("Last decision differs from current state")
+        return record["result"]
+
+    def snapshot(self, run_id):
+        """Read scheduling state and last feedback in one consistent read transaction."""
+        self.connection.execute("BEGIN")
+        try:
+            run = self._run(run_id)
+            return {"manifest": json.loads(run["manifest"]), "cursor": run["cursor"],
+                    "state": WorldState.model_validate_json(run["state"]), "previous": self._previous(run)}
+        finally:
+            self.connection.rollback()
+
     def commit_inference_decision(self, record, fault=lambda boundary: None):
         """Atomically apply a settled response once, without external I/O."""
         self.connection.execute("BEGIN IMMEDIATE")
@@ -104,6 +126,11 @@ class Store:
             if (run["cursor"] + 1 != record["decision_id"]
                     or json.loads(run["state"]) != record["state_before"]):
                 raise ValueError("World state changed before decision commit")
+            expected = resolve_decision(record["run_id"], record["decision_id"],
+                                        WorldState.model_validate_json(run["state"]),
+                                        self._previous(run), record["proposal"])
+            if any(record[key] != expected[key] for key in ("state_after", "result", "context")):
+                raise ValueError("World effect or context differs from authoritative rules")
             self.connection.execute("INSERT INTO decisions VALUES (?,?,?,?)", (
                 record["run_id"], record["decision_id"], encode(record), state_hash(record["state_after"])))
             fault("after_world_insert")
@@ -115,6 +142,27 @@ class Store:
             self.connection.rollback()
             raise
         fault("after_world_commit")
+
+    def inference_summary(self, run_id):
+        """Read attempt accounting without initializing writable ledger tables."""
+        self.connection.execute("BEGIN")
+        try:
+            if not self.connection.execute("SELECT 1 FROM sqlite_master WHERE name='inference_attempts'").fetchone():
+                return None
+            if not self.connection.execute("SELECT 1 FROM inference_runs WHERE run_id=?", (run_id,)).fetchone():
+                return None
+            columns = {row[1] for row in self.connection.execute("PRAGMA table_info(inference_attempts)")}
+            pause = "pause_reason IS NOT NULL" if "pause_reason" in columns else "json_extract(response,'$.metadata.pause_reason') IS NOT NULL"
+            row = self.connection.execute(f"""SELECT COUNT(*) attempts,
+                COALESCE(SUM(status!='prepared'),0) dispatched_attempts,
+                COALESCE(SUM(actual),0) actual,
+                COALESCE(SUM(CASE WHEN status IN ('prepared','dispatched') THEN reserve ELSE 0 END),0) reserved,
+                COALESCE(SUM(status='dispatched'),0) unresolved_attempts,
+                COALESCE(MAX(status IN ('dispatched','overrun') OR {pause}),0) paused
+                FROM inference_attempts WHERE run_id=?""", (run_id,)).fetchone()
+            return {**dict(row), "paused": bool(row["paused"])}
+        finally:
+            self.connection.rollback()
 
     def advance(self, run_id, steps=18, fault=lambda boundary: None):
         """Commit up to steps NEW decisions; fault is a test-only crash hook."""

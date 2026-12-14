@@ -43,6 +43,8 @@ erDiagram
         text response
         integer actual
         real latency_ms
+        text received_evidence
+        text pause_reason
     }
     inference_audit {
         integer id PK
@@ -61,7 +63,7 @@ Decision records link to attempt IDs inside JSON, checked by application code at
 stateDiagram-v2
     [*] --> prepared: Reserve funds and save exact request
     prepared --> dispatched: Commit marker before invoking provider
-    dispatched --> dispatched: Timeout or process death; retain hold
+    dispatched --> dispatched: Save received evidence or retain uncertain hold
     dispatched --> settled: Persist response and actual cost
     dispatched --> overrun: Actual cost exceeds reservation
     settled --> settled: Reuse saved response without resending
@@ -77,14 +79,18 @@ stateDiagram-v2
 
 `dispatched` means “may have been sent,” not “confirmed received.” A crash immediately after the marker can pause a request that never reached a provider. That conservative false positive is preferable to guessing that a potentially billed request is safe to resend.
 
-Money is integer microdollars. Admission includes settled charges and outstanding reservations against both run and shared monthly caps. Settlement releases unused reservation; it does not erase actual charges for rejected actions. The accounting month is explicitly configured, with no automatic rollover yet.
+Money is integer microdollars. Admission includes settled charges and outstanding reservations against both run and shared monthly caps. Synthetic and hosted accounting have separate budget namespaces, so fake charges or pauses cannot consume hosted headroom. Settlement releases unused reservation; it does not erase actual charges for rejected actions. The accounting month is explicitly configured, with no automatic rollover yet.
+
+Inference schema version 2 atomically upgrades the original unversioned tables, preserving request/response history, costs, holds and pause reasons while separating budget namespaces. New scalar indexes support balance queries without loading historical request/response JSON. SQL aggregates still examine applicable accounting rows; balances are not maintained in an independent cache. The world schema remains version 1.
 
 ## Recovery decisions
 
 | Persisted evidence after restart | Safe next step |
 |---|---|
 | Prepared attempt, no dispatch marker | Dispatch the persisted request |
-| Dispatch marker, no settled response | Pause and reconcile; keep reservation |
+| Dispatch marker, no received evidence | Pause and reconcile; keep reservation |
+| Received evidence, no interpretation yet | Normalize saved evidence locally; never resend |
+| Received evidence with unknown cost | Retain receipt/output and reservation; pause for reconciliation |
 | Settled permitted response, no world decision | Validate and commit using that response |
 | Committed world decision | Continue after the cursor; do not apply it again |
 | Overrun or saved routing pause | Keep billing evidence and stop execution |

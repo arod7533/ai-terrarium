@@ -7,12 +7,12 @@ import json
 import re
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal, ROUND_CEILING
+from decimal import Decimal, InvalidOperation, ROUND_CEILING
 
 import httpx
-from openai import OpenAI
+from openai import APIStatusError, OpenAI
 
-from terrarium.providers.base import ProviderResult
+from terrarium.providers.base import ProviderResult, ReceivedResponse
 
 
 class PreflightError(ValueError):
@@ -79,7 +79,7 @@ class OpenRouterProvider:
         if len(eligible) != 1:
             raise PreflightError("Exactly one endpoint tag must match")
         entry = eligible[0]
-        required = {"max_tokens", "reasoning"} | ({"response_format"} if mode == "structured" else {"tools", "tool_choice"})
+        required = {"max_tokens"} | ({"response_format", "structured_outputs"} if mode == "structured" else {"tools", "tool_choice"})
         if entry.get("status") != 0 or not required <= set(entry.get("supported_parameters", [])):
             raise PreflightError("Endpoint is unavailable or lacks required parameters")
         context_length = positive_integer(entry.get("context_length"))
@@ -88,15 +88,22 @@ class OpenRouterProvider:
             raise PreflightError("Output limit exceeds endpoint capacity")
         if entry.get("model_id") != model or not entry.get("provider_name"):
             raise PreflightError("Endpoint identity is not verifiable")
-        prices = entry["pricing"]
-        ceilings = {"prompt": decimal(prompt_ceiling), "completion": decimal(completion_ceiling),
-                    "request": decimal(request_ceiling)}
-        for key in ("prompt", "completion", "request"):
-            if decimal(prices[key]) > ceilings[key]:
-                raise PreflightError("Endpoint price exceeds configured ceiling")
-        for key, value in prices.items():
-            if key not in ceilings and decimal(value) != 0:
-                raise PreflightError("Additional billable dimension requires a separate cost policy")
+        try:
+            prices = dict(entry["pricing"])
+            # An omitted request field advertises no separate fee; explicit null is unknown.
+            prices.setdefault("request", "0")
+            ceilings = {"prompt": decimal(prompt_ceiling), "completion": decimal(completion_ceiling),
+                        "request": decimal(request_ceiling)}
+            for key in ("prompt", "completion", "request"):
+                if decimal(prices[key]) > ceilings[key]:
+                    raise PreflightError("Endpoint price exceeds configured ceiling")
+            for key, value in prices.items():
+                if key not in ceilings and decimal(value) != 0:
+                    raise PreflightError("Additional billable dimension requires a separate cost policy")
+        except (KeyError, TypeError, InvalidOperation, ValueError) as error:
+            if isinstance(error, PreflightError):
+                raise
+            raise PreflightError("Missing or invalid endpoint pricing; cannot bound cost") from error
         provider = cls()
         provider.client = client
         provider._profile = {
@@ -106,7 +113,9 @@ class OpenRouterProvider:
             "initial_state": {"location": "room_a"}, "decision_limit": decision_limit,
             "max_output_tokens": max_output_tokens, "context_length": context_length,
             "prices_usd": {key: str(decimal(prices[key])) for key in ceilings},
-            "checked_at": datetime.now(timezone.utc).isoformat(), "adapter_version": "openrouter-v1",
+            "checked_at": datetime.now(timezone.utc).isoformat(), "adapter_version": "openrouter-v2",
+            "reasoning_control": "reasoning" in entry["supported_parameters"],
+            "request_fee_policy": "omitted-means-no-advertised-fee",
         }
         provider._checked_at = provider._profile["checked_at"]
         if pinned_manifest is not None:
@@ -143,8 +152,9 @@ class OpenRouterProvider:
                          "max_price": {"prompt": float(Decimal(prices["prompt"]) * 1_000_000),
                                        "completion": float(Decimal(prices["completion"]) * 1_000_000),
                                        "request": float(Decimal(prices["request"]))}},
-            "reasoning": {"enabled": False},
         }
+        if profile["reasoning_control"]:
+            payload["reasoning"] = {"enabled": False}
         if profile["mode"] == "structured":
             payload["response_format"] = {"type": "json_schema", "json_schema": {
                 "name": "world_action", "strict": True, "schema": deepcopy(ACTION_RESPONSE)}}
@@ -172,39 +182,124 @@ class OpenRouterProvider:
     def __call__(self, request):
         self._fresh()
         payload = deepcopy(request)
-        extensions = {key: payload.pop(key) for key in ("provider", "reasoning")}
-        response = self.client.chat.completions.create(**payload, extra_body=extensions).model_dump()
-        usage = response.get("usage") or {}
-        if not response.get("id") or usage.get("cost") is None:
-            raise ValueError("Missing provider receipt or billed cost; reconciliation required")
-        for field in ("prompt_tokens", "completion_tokens", "total_tokens"):
-            if type(usage.get(field)) is not int or usage[field] < 0:
-                raise ValueError("Missing or invalid usage; reconciliation required")
+        extensions = {key: payload.pop(key) for key in ("provider", "reasoning") if key in payload}
+        try:
+            raw = self.client.chat.completions.with_raw_response.create(**payload, extra_body=extensions)
+            http_response = raw.http_response
+        except APIStatusError as error:
+            # A non-2xx response may still carry a generation ID for reconciliation.
+            http_response = error.response
+        try:
+            response = http_response.json()
+        except ValueError:
+            response = {}
+        response = response if isinstance(response, dict) else {}
+        received = self._evidence(response)
+        received["http_status"] = http_response.status_code
+        if not received.get("id"):
+            received["id"] = http_response.headers.get("x-generation-id")
+        return ReceivedResponse(received)
+
+    @staticmethod
+    def _evidence(response):
+        """Capture only public response fields; exclude headers and hidden reasoning."""
+        evidence = {key: response.get(key) for key in ("id", "model", "provider")}
+        usage = response.get("usage")
+        evidence["usage"] = ({key: usage[key] for key in (
+            "cost", "prompt_tokens", "completion_tokens", "total_tokens",
+            "prompt_tokens_details", "completion_tokens_details") if key in usage}
+            if isinstance(usage, dict) else None)
+        if isinstance(evidence["usage"], dict):
+            for field, keys in (
+                ("prompt_tokens_details", ("cached_tokens", "cache_write_tokens", "audio_tokens", "video_tokens", "image_tokens")),
+                ("completion_tokens_details", ("reasoning_tokens", "audio_tokens", "image_tokens", "accepted_prediction_tokens", "rejected_prediction_tokens")),
+            ):
+                if field in evidence["usage"]:
+                    details = evidence["usage"][field]
+                    evidence["usage"][field] = ({key: details[key] for key in keys if key in details}
+                                                if isinstance(details, dict) else None)
+        choices = response.get("choices")
+        evidence["choices"] = []
+        if isinstance(choices, list):
+            for choice in choices:
+                if not isinstance(choice, dict):
+                    evidence["choices"].append(None)
+                    continue
+                message = choice.get("message")
+                captured = {key: message.get(key) for key in ("content", "refusal")} if isinstance(message, dict) else None
+                if captured is not None:
+                    calls = message.get("tool_calls")
+                    captured["tool_calls"] = [{"id": call.get("id"), "type": call.get("type"),
+                        "function": {key: call["function"].get(key) for key in ("name", "arguments")}
+                        if isinstance(call.get("function"), dict) else None}
+                        if isinstance(call, dict) else None for call in calls] if isinstance(calls, list) else None
+                evidence["choices"].append({"finish_reason": choice.get("finish_reason"), "message": captured})
+        routing = response.get("openrouter_metadata")
+        if isinstance(routing, dict):
+            evidence["openrouter_metadata"] = {key: routing.get(key) for key in (
+                "requested", "strategy", "attempt", "is_byok")}
+            endpoints = routing.get("endpoints")
+            candidates = endpoints.get("available") if isinstance(endpoints, dict) else None
+            evidence["openrouter_metadata"]["endpoints"] = {"available": [
+                {key: item.get(key) for key in ("provider", "model", "selected")}
+                if isinstance(item, dict) else None for item in candidates]
+                if isinstance(candidates, list) else None}
+            pipeline = routing.get("pipeline")
+            evidence["openrouter_metadata"]["pipeline"] = ([{"type": item.get("type"), "name": item.get("name")}
+                if isinstance(item, dict) else {"malformed": True} for item in pipeline]
+                if isinstance(pipeline, list) else ({"malformed": True} if pipeline is not None else []))
+        else:
+            evidence["openrouter_metadata"] = None
+        return evidence
+
+    def normalize_response(self, response):
+        """Interpret already-persisted evidence; malformed data must not erase known cost."""
+        usage = response.get("usage")
+        usage = usage if isinstance(usage, dict) else {}
+        receipt = response.get("id")
+        receipt = receipt if isinstance(receipt, str) and receipt.strip() else None
         metadata = {"model": response.get("model"), "provider": response.get("provider"),
-                    "requested_endpoint": self._profile["endpoint"],
-                    "endpoint_verified": False}
-        # Provider name is available in some normalized responses. Do not invent an endpoint ID.
+                    "requested_endpoint": self._profile["endpoint"], "endpoint_verified": False}
+        if response.get("http_status", 200) != 200:
+            metadata["pause_reason"] = "Provider returned an HTTP error; reconciliation required"
+        try:
+            cost = microdollars(usage.get("cost"))
+        except (ValueError, InvalidOperation, TypeError):
+            cost = None
+        if cost is None or receipt is None:
+            metadata["pause_reason"] = "Missing provider receipt or valid billed cost; reconciliation required"
+        fields = ("prompt_tokens", "completion_tokens", "total_tokens")
+        valid_tokens = all(type(usage.get(field)) is int and usage[field] >= 0 for field in fields)
+        if not valid_tokens:
+            metadata["pause_reason"] = "Missing or invalid usage; reconciliation required"
+        elif (usage["prompt_tokens"] > self._profile["context_length"]
+              or usage["completion_tokens"] > self._profile["max_output_tokens"]
+              or usage["total_tokens"] != usage["prompt_tokens"] + usage["completion_tokens"]):
+            metadata["pause_reason"] = "Billed token limits or totals are inconsistent"
         if response.get("model") != self._profile["model"] or response.get("provider") != self._profile["provider_name"]:
             metadata["pause_reason"] = "Resolved model/provider differs or is unverified"
-        routing = response.get("openrouter_metadata") or {}
-        selected = [item for item in routing.get("endpoints", {}).get("available", []) if item.get("selected")]
+        routing = response.get("openrouter_metadata")
+        routing = routing if isinstance(routing, dict) else {}
+        endpoints = routing.get("endpoints")
+        endpoints = endpoints if isinstance(endpoints, dict) else {}
+        available = endpoints.get("available")
+        available = available if isinstance(available, list) else []
+        selected = [item for item in available if isinstance(item, dict) and item.get("selected") is True]
         metadata["routing"] = {key: routing.get(key) for key in ("requested", "strategy", "attempt", "is_byok")}
         if (routing.get("requested") != self._profile["model"] or routing.get("strategy") != "direct"
-                or routing.get("attempt") != 1 or routing.get("is_byok") is not False
-                or routing.get("pipeline") or len(selected) != 1
+                or type(routing.get("attempt")) is not int or routing["attempt"] != 1
+                or routing.get("is_byok") is not False or routing.get("pipeline") or len(selected) != 1
                 or selected[0].get("provider") != self._profile["provider_name"]
                 or selected[0].get("model") != self._profile["model"]):
             metadata["pause_reason"] = "Missing or unexpected routing evidence, fallback or request transformation"
-        if usage["prompt_tokens"] > self._profile["context_length"] or usage["completion_tokens"] > self._profile["max_output_tokens"]:
-            metadata["pause_reason"] = "Billed tokens exceeded pinned limits"
-        if usage["total_tokens"] != usage["prompt_tokens"] + usage["completion_tokens"]:
-            metadata["pause_reason"] = "Usage totals are inconsistent"
-        choices = response.get("choices") or []
+        choices = response.get("choices")
+        choices = choices if isinstance(choices, list) else []
         proposal = None
-        if len(choices) == 1:
+        if len(choices) == 1 and isinstance(choices[0], dict):
             choice = choices[0]
             metadata["finish_reason"] = choice.get("finish_reason")
-            message = choice.get("message") or {}
+            message = choice.get("message")
+            message = message if isinstance(message, dict) else {}
             metadata["output"] = {key: message.get(key) for key in ("content", "tool_calls", "refusal")}
             metadata["refusal"] = bool(message.get("refusal"))
             try:
@@ -213,13 +308,17 @@ class OpenRouterProvider:
                     if isinstance(content, dict) and set(content) == {"action"}:
                         proposal = content["action"]
                 elif not message.get("refusal") and self._profile["mode"] == "tools" and choice.get("finish_reason") == "tool_calls":
-                    calls = message.get("tool_calls") or []
-                    if len(calls) == 1 and calls[0]["function"]["name"] in ("move", "wait"):
-                        function = calls[0]["function"]
-                        args = json.loads(function["arguments"])
-                        if isinstance(args, dict) and "kind" not in args:
-                            proposal = {"kind": function["name"], **args}
-                            metadata["tool_call_id"] = calls[0]["id"]
-            except (ValueError, KeyError, TypeError):
-                pass  # Billed malformed output is settled, then rejected by domain validation.
-        return ProviderResult(proposal, microdollars(usage["cost"]), usage, response["id"], metadata)
+                    calls = message.get("tool_calls")
+                    if isinstance(calls, list) and len(calls) == 1 and isinstance(calls[0], dict):
+                        call = calls[0]
+                        function = call.get("function")
+                        if (call.get("type") == "function" and isinstance(call.get("id"), str)
+                                and call["id"].strip() and isinstance(function, dict)
+                                and function.get("name") in ("move", "wait")):
+                            args = json.loads(function.get("arguments") or "")
+                            if isinstance(args, dict) and "kind" not in args:
+                                proposal = {"kind": function["name"], **args}
+                                metadata["tool_call_id"] = call["id"]
+            except (ValueError, TypeError):
+                proposal = None
+        return ProviderResult(proposal, cost, usage, receipt, metadata)

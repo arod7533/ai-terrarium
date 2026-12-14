@@ -44,6 +44,8 @@ For the integrated fake-provider CLI and recovery between response settlement an
 
 For the provider interface, isolated fixtures and mocked OpenRouter adapter, see [checkpoint 5](docs/checkpoints/005-provider-adapters.md).
 
+For the independent review findings, regression fixes and measured recovery/query improvements, see [checkpoint 6](docs/checkpoints/006-review-hardening.md).
+
 ## Principles
 
 - Give agents capabilities, not prescribed social outcomes.

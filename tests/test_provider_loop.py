@@ -103,3 +103,46 @@ def test_timeout_does_not_advance_world(tmp_path):
         with pytest.raises(Paused):
             advance_fake_run(store, "demo", provider=provider)
         assert provider.calls == 1
+
+
+@pytest.mark.parametrize("field,value", [
+    ("state_after", {"location": "room_c"}),
+    ("result", {"status": "waited", "reason": None}),
+    ("context", {"instructions": "fabricated"}),
+])
+def test_authoritative_commit_rejects_inconsistent_caller_effect(tmp_path, field, value):
+    from copy import deepcopy
+    with Store(tmp_path / "world.sqlite") as store:
+        create_fake_run(store, "demo", "2026-12")
+        def stop(boundary):
+            if boundary == "before_world_transaction":
+                raise RuntimeError("test pause")
+        with pytest.raises(RuntimeError):
+            advance_fake_run(store, "demo", steps=1, fault=stop)
+        from terrarium.decisions import resolve_decision
+        from terrarium.world import WorldState
+        record = resolve_decision("demo", 1, WorldState(), None, {"kind": "move", "destination": "room_b"})
+        record.update(attempt_id="demo:1", inference_cost_microdollars=30)
+        corrupt = deepcopy(record)
+        corrupt[field] = value
+        with pytest.raises(ValueError, match="authoritative"):
+            store.commit_inference_decision(corrupt)
+        assert store.replay("demo") == []
+        store.commit_inference_decision(record)
+        store.commit_inference_decision(record)
+        assert len(store.replay("demo")) == 1
+
+
+def test_shared_loop_performs_full_history_verification_only_at_boundaries(tmp_path):
+    with Store(tmp_path / "world.sqlite") as store:
+        create_fake_run(store, "demo", "2026-12")
+        original = store.replay
+        traversals = []
+        def counted(run_id):
+            records = original(run_id)
+            traversals.append(len(records))
+            return records
+        store.replay = counted
+        records = advance_fake_run(store, "demo")
+        assert len(records) == 18
+        assert traversals == [0, 18]

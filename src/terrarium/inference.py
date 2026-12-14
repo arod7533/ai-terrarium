@@ -6,7 +6,7 @@ from time import monotonic
 from typing import Callable
 
 from terrarium.persistence import encode
-from terrarium.providers.base import ProviderResult
+from terrarium.providers.base import ProviderResult, ReceivedResponse
 
 
 class Paused(RuntimeError):
@@ -19,35 +19,24 @@ def money(value):
     return value
 
 
+def accounting_mode(config):
+    synthetic = config.get("synthetic")
+    if synthetic is None and config.get("provider") == "scripted":
+        synthetic = True  # Original scripted manifests predate this field.
+    if type(synthetic) is not bool:
+        raise ValueError("Run must explicitly identify synthetic or hosted accounting")
+    return "synthetic" if synthetic else "hosted"
+
+
 class InferenceLedger:
     def __init__(self, store):
         self.db = store.connection
-        self.db.executescript("""
-            BEGIN IMMEDIATE;
-            CREATE TABLE IF NOT EXISTS inference_budgets (
-                budget_id TEXT PRIMARY KEY, cap INTEGER NOT NULL CHECK(cap>=0)
-            );
-            CREATE TABLE IF NOT EXISTS inference_runs (
-                run_id TEXT PRIMARY KEY REFERENCES runs(run_id),
-                month_budget TEXT NOT NULL REFERENCES inference_budgets(budget_id),
-                run_budget TEXT NOT NULL UNIQUE REFERENCES inference_budgets(budget_id)
-            );
-            CREATE TABLE IF NOT EXISTS inference_attempts (
-                attempt_id TEXT PRIMARY KEY,
-                run_id TEXT NOT NULL REFERENCES inference_runs(run_id),
-                decision_id INTEGER NOT NULL CHECK(decision_id>0),
-                request TEXT NOT NULL, reserve INTEGER NOT NULL CHECK(reserve>=0),
-                status TEXT NOT NULL CHECK(status IN ('prepared','dispatched','settled','overrun')),
-                response TEXT, actual INTEGER CHECK(actual>=0), latency_ms REAL,
-                UNIQUE(run_id, decision_id)
-            );
-            CREATE TABLE IF NOT EXISTS inference_audit (
-                id INTEGER PRIMARY KEY, attempt_id TEXT NOT NULL REFERENCES inference_attempts(attempt_id),
-                event TEXT NOT NULL, detail TEXT NOT NULL,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            );
-            COMMIT;
-        """)
+        exists = self.db.execute("SELECT 1 FROM sqlite_master WHERE name='inference_schema'").fetchone()
+        if exists:
+            if self.db.execute("SELECT version FROM inference_schema").fetchone()[0] != 2:
+                raise ValueError("Unsupported inference ledger schema")
+            return
+        self._migrate()
 
     @contextmanager
     def transaction(self):
@@ -59,15 +48,67 @@ class InferenceLedger:
             self.db.rollback()
             raise
 
+    def _migrate(self):
+        """Atomically upgrade the original unversioned ledger; world schema is separate."""
+        with self.transaction():
+            # Another connection may have completed initialization while we waited.
+            if self.db.execute("SELECT 1 FROM sqlite_master WHERE name='inference_schema'").fetchone():
+                return
+            statements = [
+                "CREATE TABLE IF NOT EXISTS inference_budgets (budget_id TEXT PRIMARY KEY, cap INTEGER NOT NULL CHECK(cap>=0))",
+                """CREATE TABLE IF NOT EXISTS inference_runs (
+                    run_id TEXT PRIMARY KEY REFERENCES runs(run_id),
+                    month_budget TEXT NOT NULL REFERENCES inference_budgets(budget_id),
+                    run_budget TEXT NOT NULL UNIQUE REFERENCES inference_budgets(budget_id))""",
+                """CREATE TABLE IF NOT EXISTS inference_attempts (
+                    attempt_id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES inference_runs(run_id),
+                    decision_id INTEGER NOT NULL CHECK(decision_id>0), request TEXT NOT NULL,
+                    reserve INTEGER NOT NULL CHECK(reserve>=0),
+                    status TEXT NOT NULL CHECK(status IN ('prepared','dispatched','settled','overrun')),
+                    response TEXT, actual INTEGER CHECK(actual>=0), latency_ms REAL,
+                    UNIQUE(run_id, decision_id))""",
+                """CREATE TABLE IF NOT EXISTS inference_audit (
+                    id INTEGER PRIMARY KEY, attempt_id TEXT NOT NULL REFERENCES inference_attempts(attempt_id),
+                    event TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
+            ]
+            for statement in statements:
+                self.db.execute(statement)
+            columns = {row[1] for row in self.db.execute("PRAGMA table_info(inference_attempts)")}
+            for column in ("pause_reason", "received_evidence"):
+                if column not in columns:
+                    self.db.execute(f"ALTER TABLE inference_attempts ADD COLUMN {column} TEXT")
+            # Decode historical JSON once during migration, never in admission queries.
+            for row in self.db.execute("SELECT attempt_id,response FROM inference_attempts WHERE response IS NOT NULL").fetchall():
+                reason = json.loads(row["response"]).get("metadata", {}).get("pause_reason")
+                self.db.execute("UPDATE inference_attempts SET pause_reason=? WHERE attempt_id=?", (reason, row["attempt_id"]))
+            configs = self.db.execute("SELECT i.*,r.manifest FROM inference_runs i JOIN runs r USING(run_id)").fetchall()
+            for row in configs:
+                mode = accounting_mode(json.loads(row["manifest"]))
+                month = row["month_budget"].removeprefix("month:")
+                month_id, run_id = f"month:{mode}:{month}", f"run:{mode}:{row['run_id']}"
+                for old, new in ((row["month_budget"], month_id), (row["run_budget"], run_id)):
+                    cap = self.db.execute("SELECT cap FROM inference_budgets WHERE budget_id=?", (old,)).fetchone()[0]
+                    self.db.execute("INSERT OR IGNORE INTO inference_budgets VALUES (?,?)", (new, cap))
+                self.db.execute("UPDATE inference_runs SET month_budget=?,run_budget=? WHERE run_id=?",
+                                (month_id, run_id, row["run_id"]))
+            self.db.execute("DELETE FROM inference_budgets WHERE budget_id NOT IN (SELECT month_budget FROM inference_runs UNION SELECT run_budget FROM inference_runs)")
+            self.db.execute("CREATE INDEX IF NOT EXISTS inference_month_runs ON inference_runs(month_budget,run_id)")
+            self.db.execute("CREATE INDEX IF NOT EXISTS inference_balances ON inference_attempts(run_id,status,pause_reason,actual,reserve)")
+            self.db.execute("CREATE TABLE inference_schema(version INTEGER NOT NULL)")
+            self.db.execute("INSERT INTO inference_schema VALUES (2)")
+
     def configure(self, run_id, month, monthly_cap, run_cap, run_manifest=None):
-        """Create immutable limits; month is an explicitly selected accounting period."""
         money(monthly_cap)
         money(run_cap)
-        monthly_id, run_budget = f"month:{month}", f"run:{run_id}"
         with self.transaction():
             if run_manifest is not None:
                 self.db.execute("INSERT INTO runs VALUES (?,?,?,0)",
                                 (run_id, encode(run_manifest), encode(run_manifest["initial_state"])))
+            row = self.db.execute("SELECT manifest FROM runs WHERE run_id=?", (run_id,)).fetchone()
+            if row is None:
+                raise ValueError("Unknown run")
+            mode = accounting_mode(json.loads(row[0]))
+            monthly_id, run_budget = f"month:{mode}:{month}", f"run:{mode}:{run_id}"
             for key, cap in ((monthly_id, monthly_cap), (run_budget, run_cap)):
                 self.db.execute("INSERT OR IGNORE INTO inference_budgets VALUES (?,?)", (key, cap))
                 if self.db.execute("SELECT cap FROM inference_budgets WHERE budget_id=?", (key,)).fetchone()[0] != cap:
@@ -84,30 +125,35 @@ class InferenceLedger:
             raise ValueError("Unknown inference attempt")
         return dict(row)
 
-    def _admit(self, run_id, reserve, exclude=None):
+    def _balances(self, run_id, exclude=None):
         config = self.db.execute("SELECT * FROM inference_runs WHERE run_id=?", (run_id,)).fetchone()
         if config is None:
             raise ValueError("Inference budgets not configured")
+        result = {}
         for field in ("month_budget", "run_budget"):
-            budget_id = config[field]
-            rows = self.db.execute(f"""
-                SELECT a.* FROM inference_attempts a JOIN inference_runs r USING(run_id)
-                WHERE r.{field}=? AND (? IS NULL OR a.attempt_id!=?)
-            """, (budget_id, exclude, exclude)).fetchall()
-            if any(row["status"] in ("dispatched", "overrun") or
-                   (row["response"] and json.loads(row["response"]).get("metadata", {}).get("pause_reason"))
-                   for row in rows):
-                raise Paused("Unresolved dispatch or billing overrun blocks this budget")
-            held = sum(row["actual"] if row["status"] == "settled" else row["reserve"] for row in rows)
-            cap = self.db.execute("SELECT cap FROM inference_budgets WHERE budget_id=?", (budget_id,)).fetchone()[0]
-            if held + reserve > cap:
+            # Aggregate indexed scalar accounting fields; never fetch request/response payloads.
+            totals = self.db.execute(f"""SELECT COALESCE(SUM(a.actual),0) actual,
+                COALESCE(SUM(CASE WHEN a.status IN ('prepared','dispatched') THEN a.reserve ELSE 0 END),0) reserved,
+                COALESCE(MAX(a.status IN ('dispatched','overrun') OR a.pause_reason IS NOT NULL),0) paused
+                FROM inference_runs r JOIN inference_attempts a USING(run_id)
+                WHERE r.{field}=? AND (? IS NULL OR a.attempt_id!=?)""",
+                (config[field], exclude, exclude)).fetchone()
+            cap = self.db.execute("SELECT cap FROM inference_budgets WHERE budget_id=?", (config[field],)).fetchone()[0]
+            result[field] = {"cap": cap, "actual": totals["actual"], "reserved": totals["reserved"],
+                             "available": cap - totals["actual"] - totals["reserved"], "paused": bool(totals["paused"])}
+        return result
+
+    def _admit(self, run_id, reserve, exclude=None):
+        for balance in self._balances(run_id, exclude).values():
+            if balance["paused"]:
+                raise Paused("Unresolved dispatch or billing verification blocks this budget")
+            if reserve > balance["available"]:
                 raise Paused("Insufficient budget")
 
     def prepare(self, attempt_id, run_id, decision_id, request, reserve):
         money(reserve)
         if type(decision_id) is not int or decision_id < 1:
             raise ValueError("decision_id must be positive")
-        # Serialize before reserving; the exact request is retained for recovery.
         payload = encode(request)
         with self.transaction():
             existing = self.db.execute("SELECT * FROM inference_attempts WHERE attempt_id=?", (attempt_id,)).fetchone()
@@ -122,69 +168,76 @@ class InferenceLedger:
         return self.attempt(attempt_id)
 
     def settle(self, attempt_id, result, latency_ms=None, evidence=None):
-        """Persist billed results even when the proposed world action is invalid."""
-        money(result.cost_microdollars)
-        if not result.provider_request_id or not isinstance(result.usage, dict):
-            raise ValueError("Provider receipt and usage required")
+        """Save known billing independently of action validity or complete verification."""
+        if result.cost_microdollars is not None:
+            money(result.cost_microdollars)
+        reason = result.metadata.get("pause_reason")
+        if result.cost_microdollars is None or not result.provider_request_id:
+            reason = reason or "Missing billed cost or provider receipt; reconciliation required"
         response = encode({"proposal": result.proposal, "usage": result.usage,
-                           "provider_request_id": result.provider_request_id, "metadata": result.metadata})
+                           "provider_request_id": result.provider_request_id,
+                           "metadata": {**result.metadata, **({"pause_reason": reason} if reason else {})}})
         with self.transaction():
             row = self.attempt(attempt_id)
             if row["status"] != "dispatched":
                 raise ValueError("Only dispatched attempts can be settled")
-            status = "overrun" if result.cost_microdollars > row["reserve"] else "settled"
-            self.db.execute("UPDATE inference_attempts SET status=?,response=?,actual=?,latency_ms=? WHERE attempt_id=?",
-                            (status, response, result.cost_microdollars, latency_ms, attempt_id))
-            self._event(attempt_id, status, {"actual_microdollars": result.cost_microdollars, "evidence": evidence})
+            if result.cost_microdollars is None:
+                status = "dispatched"
+            else:
+                status = "overrun" if result.cost_microdollars > row["reserve"] else "settled"
+            self.db.execute("UPDATE inference_attempts SET status=?,response=?,actual=?,latency_ms=?,pause_reason=? WHERE attempt_id=?",
+                            (status, response, result.cost_microdollars, latency_ms, reason, attempt_id))
+            self._event(attempt_id, status if status != "dispatched" else "response_unverified",
+                        {"actual_microdollars": result.cost_microdollars, "evidence": evidence})
 
-    def execute(self, attempt_id, provider: Callable[[dict], ProviderResult], fault=lambda boundary: None):
+    def execute(self, attempt_id, provider: Callable, fault=lambda boundary: None):
         with self.transaction():
             row = self.attempt(attempt_id)
             if row["status"] == "settled":
-                response = json.loads(row["response"])
-                if response.get("metadata", {}).get("pause_reason"):
-                    raise Paused(response["metadata"]["pause_reason"])
-                return response
-            if row["status"] != "prepared":
-                raise Paused("Potentially billed request cannot be automatically resent")
-            self._admit(row["run_id"], row["reserve"], exclude=attempt_id)
-            self.db.execute("UPDATE inference_attempts SET status='dispatched' WHERE attempt_id=?", (attempt_id,))
-            self._event(attempt_id, "dispatch_marked", {})
-        # No transaction spans the external call. Any failure retains the reservation.
-        fault("after_dispatch_marker")
+                if row["pause_reason"]:
+                    raise Paused(row["pause_reason"])
+                return json.loads(row["response"])
+            recovering_receipt = (row["status"] == "dispatched" and row["received_evidence"] is not None
+                                  and row["response"] is None)
+            if not recovering_receipt:
+                if row["status"] != "prepared":
+                    raise Paused("Potentially billed request cannot be automatically resent")
+                self._admit(row["run_id"], row["reserve"], exclude=attempt_id)
+                self.db.execute("UPDATE inference_attempts SET status='dispatched' WHERE attempt_id=?", (attempt_id,))
+                self._event(attempt_id, "dispatch_marked", {})
         start = monotonic()
-        try:
-            result = provider(json.loads(row["request"]))
-        except Exception as error:
-            with self.transaction():
-                # Error messages may contain secrets or raw transport payloads.
-                self._event(attempt_id, "dispatch_failed", {"error_type": type(error).__name__})
-            raise
-        fault("after_provider_response")
-        self.settle(attempt_id, result, (monotonic() - start) * 1000)
+        if recovering_receipt:
+            result = ReceivedResponse(json.loads(row["received_evidence"]))
+        else:
+            fault("after_dispatch_marker")
+            try:
+                result = provider(json.loads(row["request"]))
+            except Exception as error:
+                with self.transaction():
+                    self._event(attempt_id, "dispatch_failed", {"error_type": type(error).__name__})
+                raise
+            # Preserve received evidence before any provider-specific interpretation.
+            if isinstance(result, ReceivedResponse):
+                with self.transaction():
+                    self.db.execute("UPDATE inference_attempts SET received_evidence=? WHERE attempt_id=?",
+                                    (encode(result.evidence), attempt_id))
+                    self._event(attempt_id, "response_received", {})
+                fault("after_receipt")
+            fault("after_provider_response")
+        if isinstance(result, ReceivedResponse):
+            normalize = getattr(provider, "normalize_response", None)
+            if not callable(normalize):
+                raise Paused("Response evidence saved; adapter has no response normalizer")
+            result = normalize(result.evidence)
+        self.settle(attempt_id, result, None if recovering_receipt else (monotonic() - start) * 1000)
         fault("after_settlement")
-        if self.attempt(attempt_id)["status"] == "overrun":
+        row = self.attempt(attempt_id)
+        if row["status"] == "overrun":
             raise Paused("Actual billing exceeded reservation; recorded and paused")
-        response = json.loads(self.attempt(attempt_id)["response"])
-        if response.get("metadata", {}).get("pause_reason"):
-            raise Paused(response["metadata"]["pause_reason"])
-        return response
+        if row["pause_reason"] or row["status"] != "settled":
+            raise Paused(row["pause_reason"] or "Response requires reconciliation")
+        return json.loads(row["response"])
 
     def budget_status(self, run_id):
-        """Inspect confirmed charges and outstanding holds, without releasing them."""
-        config = self.db.execute("SELECT * FROM inference_runs WHERE run_id=?", (run_id,)).fetchone()
-        if config is None:
-            raise ValueError("Inference budgets not configured")
-        result = {}
-        for field in ("month_budget", "run_budget"):
-            rows = self.db.execute(f"""SELECT a.* FROM inference_attempts a
-                JOIN inference_runs r USING(run_id) WHERE r.{field}=?""", (config[field],)).fetchall()
-            actual = sum(row["actual"] or 0 for row in rows)
-            reserved = sum(row["reserve"] for row in rows if row["status"] in ("prepared", "dispatched"))
-            cap = self.db.execute("SELECT cap FROM inference_budgets WHERE budget_id=?", (config[field],)).fetchone()[0]
-            result[field] = {"cap": cap, "actual": actual, "reserved": reserved,
-                             "available": cap - actual - reserved,
-                             "paused": any(row["status"] in ("dispatched", "overrun") or
-                                 (row["response"] and json.loads(row["response"]).get("metadata", {}).get("pause_reason"))
-                                 for row in rows)}
-        return result
+        with self.transaction():
+            return self._balances(run_id)

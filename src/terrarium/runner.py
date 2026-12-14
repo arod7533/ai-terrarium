@@ -25,10 +25,10 @@ def scripted_run() -> list[dict]:
     return records
 
 
-def summarize(records: list[dict], metadata: dict) -> dict:
+def summarize(records: list[dict], metadata: dict, accounting: dict | None = None) -> dict:
     """Aggregate provider-independent accounting; metadata also covers empty runs."""
     microdollars = sum(record["inference_cost_microdollars"] for record in records)
-    return {
+    summary = {
         "type": "summary",
         "provider": metadata["provider"],
         "synthetic": metadata["synthetic"],
@@ -37,7 +37,17 @@ def summarize(records: list[dict], metadata: dict) -> dict:
         "model_calls": sum(record["model_calls"] for record in records),
         "inference_cost_microdollars": microdollars,
         "inference_cost_usd": microdollars / 1_000_000,
+        "cost_scope": "committed_decisions",
     }
+    if accounting is not None:
+        summary.update(cost_scope="run_attempts", committed_decision_cost_microdollars=microdollars,
+                       inference_cost_microdollars=accounting["actual"],
+                       inference_cost_usd=accounting["actual"] / 1_000_000,
+                       model_calls=accounting["dispatched_attempts"] if not metadata["synthetic"] else 0,
+                       attempts=accounting["attempts"], dispatched_attempts=accounting["dispatched_attempts"],
+                       unresolved_attempts=accounting["unresolved_attempts"],
+                       reserved_microdollars=accounting["reserved"], paused=accounting["paused"])
+    return summary
 
 
 def main() -> None:
@@ -56,6 +66,7 @@ def main() -> None:
             command.add_argument("--provider", choices=("scripted", "fake"), default="scripted")
             command.add_argument("--month", help="Explicit accounting period for fake inference, e.g. 2026-12")
     args = parser.parse_args()
+    accounting = None
     if args.command is None:
         records = scripted_run()
         metadata = {"provider": "scripted", "synthetic": True}
@@ -81,6 +92,7 @@ def main() -> None:
             records = store.replay(args.run_id)
             config = json.loads(store._run(args.run_id)["manifest"])
             metadata = {"provider": config["provider"], "synthetic": config.get("synthetic", True)}
+            accounting = store.inference_summary(args.run_id)
     for record in records:
         print(json.dumps(record))
-    print(json.dumps(summarize(records, metadata)))
+    print(json.dumps(summarize(records, metadata, accounting)))

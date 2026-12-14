@@ -16,6 +16,7 @@ def test_scripted_fixture_preserves_state_on_failure_and_passes_feedback():
         "type": "summary", "provider": "scripted", "synthetic": True, "decisions": 18,
         "outcomes": {"moved": 6, "waited": 6, "rejected": 3, "invalid_output": 3},
         "model_calls": 0, "inference_cost_microdollars": 0, "inference_cost_usd": 0,
+        "cost_scope": "committed_decisions",
     }
 
 

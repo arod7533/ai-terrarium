@@ -4,6 +4,8 @@
 
 `provider_loop.py` now runs against a provider protocol: manifest, request construction, reservation and invocation. Both fixture and OpenRouter adapters use that same ledger/validation/world-commit path. Shared context and action resolution live in `decisions.py`. Synthetic scripts, costs and failure injection live in `fixtures.py`; importing the shared runtime or OpenRouter adapter does not import those fixtures. `runner.py` remains the CLI for scripted/fake demos, with no live-provider option.
 
+The later [review hardening](006-review-hardening.md) refines the contract into parsed-result and received-response providers. Hosted responses are persisted before normalization, optional catalog fields and non-reasoning profiles have explicit policy, and incomplete tool envelopes are rejected before publishing an action. This checkpoint's original test evidence is historical; current behavior and fixes are documented there.
+
 `providers/base.py` defines the normalized result: proposal, integer cost, usage, receipt and allowlisted metadata. It does not require a proposal to be valid: a malformed response may still be billed. The runtime's Pydantic/domain checks remain authoritative. A route-verification failure can persist confirmed billing while prohibiting world execution and further admission.
 
 ## OpenRouter adapter
