@@ -1,5 +1,7 @@
 # Experiment and evaluation protocol
 
+Read the proposed [research protocol](research/RESEARCH-QUESTIONS.md) for the full matched turnover design, independent lineage units, note-access and sham controls, held-out performance distinction and budget measurement plan. Freeze the primary analysis before running expensive batches.
+
 ## Baseline and first comparisons
 
 Use fixed fixture, model/version, prompts, temperature, turn order and route closure timing. No assigned goal, persona, reward, survival requirement or observer feedback. Record model nondeterminism and seed support. Five independent runs per condition as an exploratory starting point, not statistical proof; increase replication if results warrant. The experimental unit is the run/civilization, not an individual correlated turn.
@@ -8,7 +10,7 @@ Use fixed fixture, model/version, prompts, temperature, turn order and route clo
 |---|---|---|---|
 | Smoke | Scripted fake provider | Real provider, 18 turns | Valid actions, schema failures, cost, recovery |
 | Memory | Recent 8 events | Same + 500-token private notebook | Accurate older references, agreement adherence, repetition |
-| Inheritance | Erase public notes at turnover | Preserve notes | Later reads, grounded recall, enacted inherited customs |
+| Inheritance | Mask readable ancestral artifacts at a matched pre-turnover fork | Preserve access to authentic artifacts in identical starting physical state | Traceable reads, recall, verified successor enactment/eligible opportunities, and persistence; optional length-matched control |
 | Retrieval | Keyword search | Semantic or hybrid search | Recall@k, precision@k, grounded use |
 | Disruption | No change at checkpoint | Typed route closure or artifact removal | Recovery and information reuse |
 | Delegation | No scout | Fixed six-turn scout capability | Requested tasks, novel findings, subsequent use |

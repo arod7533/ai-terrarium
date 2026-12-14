@@ -6,6 +6,8 @@ Status: Proposed | Scope: incremental releases, not a single implementation task
 
 Observe autonomous LLM inhabitants over successive generations, investigate whether measurable customs, hierarchy, resource management and institutions emerge, and expose real results through a narrative-first public website. Build the project as a hands-on curriculum, emphasizing understanding over framework accumulation.
 
+All four aims are equally important: hands-on AI engineering, credible portfolio evidence, reproducible social experiments, and low-cost local operation. The [research questions](research/RESEARCH-QUESTIONS.md) define a matched artifact-visibility study. Do not delay the first runnable demo to implement all future society mechanics; do not present synthetic validation as observed social evidence.
+
 ### Users
 
 - Operator/researcher: configure, start, inspect, pause, extend and optionally disrupt worlds.
@@ -37,6 +39,7 @@ No claims of consciousness; no real trading, financial accounts, browser, shell,
 | M01 | Recent eight observable events, plus current observation. Optional private notebook capped at 500 tokens. | Agent context is bounded; no cross-agent private data. Notebook updates use same response where practical. |
 | M02 | Public physical notes have stable IDs, location, author, creation turn and revision lineage. | A later agent can retrieve an accessible note; historical revisions remain auditable. |
 | M03 | Default civilization: five generations, 120 decisions each, 600 total; retire and replace all three simultaneously. | 15 distinct identities; world, objects and public artifacts persist; private memory and conversation context reset. |
+| M03a | Test synchronized successor cohorts with the same physical state and a matched ancestral-artifact visibility condition. | Private memory, provider session, retrieval and context are reset and inaccessible; operator lineage remains auditable; observer is off-path. |
 | M04 | Pause at configured generation/budget limit; extend without resetting history. | Resume preserves committed state and counters. |
 | M05 | Later: keyword retrieval (SQLite FTS5), embeddings and hybrid RAG over authorized records only. | Search returns source IDs and respects location, ownership, generation and deletion rules. |
 | M06 | Later: optional overlapping generations, persona cards, reflection/dreaming and skills. | Each separately configurable and versioned; extra calls charged to budget. |

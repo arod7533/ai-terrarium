@@ -12,7 +12,7 @@ Use a read-only observer over committed event records. Prototype a bounded LangG
 Narrator that directs world events, generated story in lieu of event log, mandatory reasoning fields in baseline, uncalibrated judge scores treated as facts.
 
 ## Consequences
-Narrator may miss or misinterpret patterns; evidence links and manual review are necessary. Evaluation calls add cost. Explicit intention fields are optional and may alter behavior, so test separately.
+The observer cannot spend the simulation's reserved allowance or affect its turn schedule. Count judge errors, abstentions and missing evidence separately; do not relabel them as passes. A public report must never trigger inference. Narrator may miss or misinterpret patterns; evidence links and manual review are necessary. Evaluation calls add cost. Explicit intention fields are optional and may alter behavior, so test separately.
 
 ## Validation
 Observer cannot mutate world or leak into prompts. Each summary references valid events; event existence is necessary but not sufficient. Compare against a deterministic report and human-labeled examples: true handoff, claimed but unexecuted handoff, and ambiguous evidence. Measure evidence support, abstention/review and costs. Review controls only observer publication, never simulator progression. Publish representative outcomes, including inactivity and failed experiments.

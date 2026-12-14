@@ -14,6 +14,10 @@ The project is both a personal learning curriculum in applied AI engineering and
 - [Phased implementation and learning plan](docs/ROADMAP.md)
 - [Experiment and evaluation protocol](docs/EXPERIMENTS.md)
 
+## Research focus
+
+Can useful practices and world-specific knowledge survive complete cohort replacement when only the shared world and authorized artifacts persist? This is an inspectable comparative experiment, not a claim to be the first AI society. Read the [prior art](docs/research/PRIOR-ART.md), [research protocol](docs/research/RESEARCH-QUESTIONS.md), [ten lessons](docs/research/LESSONS-LEARNED.md), [reuse decisions](docs/research/COMPONENT-REUSE.md), [differentiation and independent review](docs/research/DIFFERENTIATION.md), and [naming screen](docs/research/NAMING.md).
+
 ## Status
 
 Planning only. No implementation, experiments or empirical results are claimed. Proposed defaults are subject to validation in early releases.

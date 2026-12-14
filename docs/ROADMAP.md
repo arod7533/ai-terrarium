@@ -8,7 +8,7 @@ Each phase is a release gate, not a promise about delivery dates. Implement only
 | 0.2 | Three agents, rooms/objects, explicit scheduler, FastAPI local feed; optional gated DBOS + SQLite comparison | Multi-agent orchestration, workflow recovery vs. domain replay | 18-turn smoke and 120-turn run; [DBOS pilot](adr/009-durable-execution.md) decides whether it replaces explicit recovery before unattended operation |
 | 0.2.1 | Small read-only LangGraph observer over a 0.2 replay | Graph state, structured findings, evidence validation, human review and evals | One reproducible report, offline eval fixture, and measured cost/latency; no effect on the simulation |
 | 0.3 | Private notebook and controlled comparisons | Context engineering, memory, basic evals | Replicated memory comparison with evidence and costs |
-| 0.4 | Five generations, checkpoints, pause/extend, private ZimaOS deployment, static replay preview | Lifecycle, durability, deployment | 600 decisions, 15 identities, artifacts persist; recovery/cost gate before unattended runs; publish sanitized static replay |
+| 0.4 | Short matched turnover pilot first; then five generations, checkpoints, pause/extend, private ZimaOS deployment, static replay preview | Lifecycle, lineage controls, durability, deployment | Show context reset and replay in a short pilot; full study target 600 decisions, 15 identities, artifacts persist; recovery/cost gate before unattended runs; publish sanitized static replay |
 | 0.5 | Extend the 0.2.1 observer into a read-only narrator, tags, chronicles and narrative portfolio release; optional offline Pydantic Evals | Structured extraction, OTel where needed, evaluator calibration | Evidence-linked summaries, noninterference and human-labeled validation |
 | 0.6 | FTS5 baseline, optional gated sqlite-vec semantic/hybrid retrieval | Embeddings, scoped retrieval, grounding and evals | Introduce vectors only if measured retrieval lift justifies them on the same eligible corpus |
 | 0.7 | MCP tools/resources, read-only observer interface, optional skills | MCP server/client, scoped permissions, reusable instructions | Direct/MCP parity, denied unauthorized calls |
@@ -18,6 +18,8 @@ Each phase is a release gate, not a promise about delivery dates. Implement only
 | 1.1 | Construction, six-agent society, institutions, customs | Persistent capability changes, social network analysis | Buildings persist; evidence-based influence and custom metrics |
 | 1.2 | Two societies, diplomacy, abstract conflict, migration | Multi-society coordination, long-horizon experiments | Controlled contact and resource asymmetry experiments |
 | Later | Overlapping generations, advanced governance, public voting, optional alternate runtimes | Succession, security, comparative orchestration | Separate experiments; no direct public execution |
+
+The [research protocol](research/RESEARCH-QUESTIONS.md) follows the first executable demo rather than delaying it. Refer to [component reuse](research/COMPONENT-REUSE.md) before adding dependencies and preserve the four [learning, portfolio, research and cost gates](research/DIFFERENTIATION.md). No optional DBOS, RAG, MCP, economy or extra UI service is required to start 0.1.
 
 ## Engineering workflow
 
