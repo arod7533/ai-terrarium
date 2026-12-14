@@ -1,0 +1,28 @@
+# Terrarium
+
+**A living laboratory for artificial societies.**
+
+Terrarium is a Python-based experimental platform where independent LLM agents inhabit a persistent, resource-constrained simulated world. They may communicate, act, preserve knowledge and eventually create institutions, trade and contest territory. No story is scripted; the baseline assigns no goal, reward, persona or social role.
+
+The project is both a personal learning curriculum in applied AI engineering and a public portfolio showcase. The simulation runs privately on ZimaOS; visitors observe published histories and replays on the existing static portfolio website.
+
+## Start here
+
+- [Product and system requirements](docs/REQUIREMENTS.md)
+- [Architecture decision records](docs/adr/README.md)
+- [Phased implementation and learning plan](docs/ROADMAP.md)
+- [Experiment and evaluation protocol](docs/EXPERIMENTS.md)
+
+## Status
+
+Planning only. No implementation, experiments or empirical results are claimed. Proposed defaults are subject to validation in early releases.
+
+## Principles
+
+- Give agents capabilities, not prescribed social outcomes.
+- Python enforces world physics; LLMs propose actions.
+- The observer reports evidence and never steers inhabitants.
+- World state can outlive individual agents.
+- Inactivity and failed experiments are valid outcomes.
+- Every decision, intervention, cost and state transition is auditable.
+- Public viewing never requires access to the private host or incurs inference costs.
