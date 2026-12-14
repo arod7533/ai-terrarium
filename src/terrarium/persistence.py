@@ -5,7 +5,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from terrarium.runner import CONTEXT_VERSION, SCRIPT, resolve_decision
+from terrarium.decisions import CONTEXT_VERSION, resolve_decision
 from terrarium.world import WorldState
 
 
@@ -18,6 +18,7 @@ def state_hash(state):
 
 
 def manifest():
+    from terrarium.fixtures import SCRIPT
     return {"rules_version": "rooms-v1", "context_version": CONTEXT_VERSION,
             "provider": "scripted", "script": SCRIPT,
             "initial_state": WorldState().model_dump()}
@@ -96,6 +97,7 @@ class Store:
             if (attempt is None or attempt["status"] != "settled"
                     or attempt["run_id"] != record["run_id"]
                     or attempt["decision_id"] != record["decision_id"]
+                    or json.loads(attempt["response"]).get("metadata", {}).get("pause_reason")
                     or json.loads(attempt["response"])["proposal"] != record["proposal"]
                     or attempt["actual"] != record["inference_cost_microdollars"]):
                 raise ValueError("World decision requires matching settled inference")
@@ -116,6 +118,7 @@ class Store:
 
     def advance(self, run_id, steps=18, fault=lambda boundary: None):
         """Commit up to steps NEW decisions; fault is a test-only crash hook."""
+        from terrarium.fixtures import SCRIPT
         if steps < 0:
             raise ValueError("steps must be nonnegative")
         self.replay(run_id)  # Verify committed history before continuing.
@@ -138,6 +141,7 @@ class Store:
                     json.loads(previous["record"])["result"] if previous else None,
                     SCRIPT[cursor],
                 )
+                record["provider"] = "scripted"
                 self.connection.execute("INSERT INTO decisions VALUES (?, ?, ?, ?)",
                     (run_id, cursor + 1, encode(record), state_hash(record["state_after"])))
                 fault("after_insert")

@@ -2,11 +2,11 @@
 
 import json
 from contextlib import contextmanager
-from dataclasses import dataclass
 from time import monotonic
 from typing import Callable
 
 from terrarium.persistence import encode
+from terrarium.providers.base import ProviderResult
 
 
 class Paused(RuntimeError):
@@ -17,14 +17,6 @@ def money(value):
     if type(value) is not int or value < 0:
         raise ValueError("Money must be a nonnegative integer number of microdollars")
     return value
-
-
-@dataclass(frozen=True)
-class ProviderResult:
-    proposal: dict
-    cost_microdollars: int
-    usage: dict
-    provider_request_id: str
 
 
 class InferenceLedger:
@@ -102,7 +94,9 @@ class InferenceLedger:
                 SELECT a.* FROM inference_attempts a JOIN inference_runs r USING(run_id)
                 WHERE r.{field}=? AND (? IS NULL OR a.attempt_id!=?)
             """, (budget_id, exclude, exclude)).fetchall()
-            if any(row["status"] in ("dispatched", "overrun") for row in rows):
+            if any(row["status"] in ("dispatched", "overrun") or
+                   (row["response"] and json.loads(row["response"]).get("metadata", {}).get("pause_reason"))
+                   for row in rows):
                 raise Paused("Unresolved dispatch or billing overrun blocks this budget")
             held = sum(row["actual"] if row["status"] == "settled" else row["reserve"] for row in rows)
             cap = self.db.execute("SELECT cap FROM inference_budgets WHERE budget_id=?", (budget_id,)).fetchone()[0]
@@ -133,7 +127,7 @@ class InferenceLedger:
         if not result.provider_request_id or not isinstance(result.usage, dict):
             raise ValueError("Provider receipt and usage required")
         response = encode({"proposal": result.proposal, "usage": result.usage,
-                           "provider_request_id": result.provider_request_id})
+                           "provider_request_id": result.provider_request_id, "metadata": result.metadata})
         with self.transaction():
             row = self.attempt(attempt_id)
             if row["status"] != "dispatched":
@@ -147,7 +141,10 @@ class InferenceLedger:
         with self.transaction():
             row = self.attempt(attempt_id)
             if row["status"] == "settled":
-                return json.loads(row["response"])
+                response = json.loads(row["response"])
+                if response.get("metadata", {}).get("pause_reason"):
+                    raise Paused(response["metadata"]["pause_reason"])
+                return response
             if row["status"] != "prepared":
                 raise Paused("Potentially billed request cannot be automatically resent")
             self._admit(row["run_id"], row["reserve"], exclude=attempt_id)
@@ -168,7 +165,10 @@ class InferenceLedger:
         fault("after_settlement")
         if self.attempt(attempt_id)["status"] == "overrun":
             raise Paused("Actual billing exceeded reservation; recorded and paused")
-        return json.loads(self.attempt(attempt_id)["response"])
+        response = json.loads(self.attempt(attempt_id)["response"])
+        if response.get("metadata", {}).get("pause_reason"):
+            raise Paused(response["metadata"]["pause_reason"])
+        return response
 
     def budget_status(self, run_id):
         """Inspect confirmed charges and outstanding holds, without releasing them."""
@@ -184,18 +184,7 @@ class InferenceLedger:
             cap = self.db.execute("SELECT cap FROM inference_budgets WHERE budget_id=?", (config[field],)).fetchone()[0]
             result[field] = {"cap": cap, "actual": actual, "reserved": reserved,
                              "available": cap - actual - reserved,
-                             "paused": any(row["status"] in ("dispatched", "overrun") for row in rows)}
+                             "paused": any(row["status"] in ("dispatched", "overrun") or
+                                 (row["response"] and json.loads(row["response"]).get("metadata", {}).get("pause_reason"))
+                                 for row in rows)}
         return result
-
-
-class FakeProvider:
-    """Deterministic billing fixture; never contacts a network."""
-    def __init__(self, cost=30, timeout=False):
-        self.cost, self.timeout, self.calls = cost, timeout, 0
-
-    def __call__(self, request):
-        self.calls += 1
-        if self.timeout:
-            raise TimeoutError("Simulated provider may already have billed")
-        return ProviderResult({"kind": "wait"}, self.cost,
-                              {"input_tokens": 10, "output_tokens": 4}, f"fake-{self.calls}")

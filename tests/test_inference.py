@@ -5,7 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from terrarium.inference import FakeProvider, InferenceLedger, Paused, ProviderResult
+from terrarium.fixtures import FakeProvider
+from terrarium.inference import InferenceLedger, Paused
+from terrarium.providers.base import ProviderResult
 from terrarium.persistence import Store
 
 
@@ -129,7 +131,8 @@ def test_process_death_never_redispatches_uncertain_attempt(tmp_path, boundary, 
     code = """
 import os, sys
 from terrarium.persistence import Store
-from terrarium.inference import InferenceLedger, FakeProvider
+from terrarium.inference import InferenceLedger
+from terrarium.fixtures import FakeProvider
 def crash(boundary):
     if boundary == sys.argv[2]:
         os._exit(72)

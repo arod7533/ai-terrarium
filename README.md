@@ -10,6 +10,7 @@ The project is both a personal learning curriculum in applied AI engineering and
 
 ## Start here
 
+- [Architecture diagrams and system explanations](docs/architecture/README.md)
 - [Product and system requirements](docs/REQUIREMENTS.md)
 - [Architecture decision records](docs/adr/README.md)
 - [Open-source architecture review and DBOS pilot](docs/ARCHITECTURE-REVIEW.md)
@@ -23,7 +24,7 @@ Can useful practices and world-specific knowledge survive complete cohort replac
 
 ## Status
 
-Release 0.1 is in progress: typed world rules, bounded 18-decision scripted/fake-provider CLIs, SQLite persistence, resume and read-only replay are implemented for Room A and Room B. The fake-provider world loop uses inference reservations, persisted responses and conservative dispatch recovery. Live inference and complete spending controls remain unimplemented. No live experiments or empirical social results are claimed.
+Release 0.1 is in progress: typed world rules, bounded 18-decision scripted/fake-provider CLIs, SQLite persistence, resume and read-only replay are implemented for Room A and Room B. A shared provider loop uses inference reservations, persisted responses and conservative dispatch recovery. The OpenRouter adapter supports separate structured/tool modes and catalog preflight, tested only with mocked HTTP. Live operation and complete spending controls remain unfinished. No live experiments or empirical social results are claimed.
 
 ### Run the first checkpoint
 
@@ -40,6 +41,8 @@ For persistent runs, resume/replay commands and the crash-recovery demonstration
 For fake-provider billing, budget reservations and uncertain dispatch recovery, see [checkpoint 3](docs/checkpoints/003-inference-ledger.md).
 
 For the integrated fake-provider CLI and recovery between response settlement and world commit, see [checkpoint 4](docs/checkpoints/004-provider-world-integration.md).
+
+For the provider interface, isolated fixtures and mocked OpenRouter adapter, see [checkpoint 5](docs/checkpoints/005-provider-adapters.md).
 
 ## Principles
 

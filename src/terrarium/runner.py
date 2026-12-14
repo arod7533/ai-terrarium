@@ -2,71 +2,23 @@
 
 import json
 from collections import Counter
-from typing import Annotated
 from uuid import uuid4
 
-from pydantic import Field, TypeAdapter, ValidationError
 
-from terrarium.world import Move, Wait, WorldState, transition
-
-
-ACTION = TypeAdapter(Annotated[Move | Wait, Field(discriminator="kind")])
-ROOMS = {"room_a": "Room A", "room_b": "Room B"}
-CONTEXT_VERSION = "rooms-v1"
-
-
-def build_context(state: WorldState, previous_result: dict | None) -> dict:
-    """Explicit allowlist: never serialize arbitrary operator state into context."""
-    return {
-        "version": CONTEXT_VERSION,
-        "instructions": "Choose one move or wait action. No goal is assigned.",
-        "observation": {
-            "location": state.location,
-            "label": ROOMS[state.location],
-            "exits": [room for room in ROOMS if room != state.location],
-        },
-        "previous_result": previous_result,
-        "action_schema": ACTION.json_schema(),
-    }
-
-
-SCRIPT = [
-    {"kind": "move", "destination": "room_b"},
-    {"kind": "wait"},
-    {"kind": "move", "destination": "room_c"},
-    {"kind": "move"},
-    {"kind": "move", "destination": "room_a"},
-    {"kind": "wait"},
-] * 3
-
-
-def resolve_decision(run_id, decision, state, previous_result, proposal):
-    context = build_context(state, previous_result)
-    before = state
-    try:
-        action = ACTION.validate_python(proposal)
-    except ValidationError:
-        result = {"status": "invalid_output", "reason": "Action schema validation failed"}
-    else:
-        state, outcome = transition(state, action)
-        result = outcome.model_dump()
-    return {
-        "schema_version": 1, "run_id": run_id, "decision_id": decision,
-        "agent_id": "agent_1", "provider": "scripted", "context": context,
-        "proposal": proposal, "result": result,
-        "state_before": before.model_dump(), "state_after": state.model_dump(),
-        "model_calls": 0, "inference_cost_microdollars": 0,
-    }
+from terrarium.world import WorldState
+from terrarium.decisions import build_context, resolve_decision
 
 
 def scripted_run() -> list[dict]:
     """In-memory fixture using the same resolver as the durable runner."""
+    from terrarium.fixtures import SCRIPT
     run_id = str(uuid4())
     state = WorldState()
     previous_result = None
     records = []
     for decision, proposal in enumerate(SCRIPT, start=1):
         record = resolve_decision(run_id, decision, state, previous_result, proposal)
+        record["provider"] = "scripted"
         records.append(record)
         state = WorldState.model_validate(record["state_after"])
         previous_result = record["result"]
@@ -115,14 +67,14 @@ def main() -> None:
                 if args.provider == "fake":
                     if not args.month:
                         parser.error("--month is required for fake-provider runs")
-                    from terrarium.provider_loop import create_fake_run
+                    from terrarium.fixtures import create_fake_run
                     create_fake_run(store, args.run_id, args.month)
                 else:
                     store.create_run(args.run_id)
             if args.command != "replay":
                 config = json.loads(store._run(args.run_id)["manifest"])
                 if config["provider"] == "fake-fixture-v1":
-                    from terrarium.provider_loop import advance_fake_run
+                    from terrarium.fixtures import advance_fake_run
                     advance_fake_run(store, args.run_id, args.steps)
                 else:
                     store.advance(args.run_id, args.steps)

@@ -6,9 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from terrarium.inference import FakeProvider, InferenceLedger, Paused
+from terrarium.fixtures import FakeProvider
+from terrarium.inference import InferenceLedger, Paused
 from terrarium.persistence import Store
-from terrarium.provider_loop import FixtureProvider, advance_fake_run, create_fake_run
+from terrarium.fixtures import FixtureProvider, advance_fake_run, create_fake_run
 
 
 def test_fake_loop_bills_rejections_and_preserves_context(tmp_path):
@@ -47,7 +48,7 @@ def test_process_crash_between_inference_and_world(tmp_path, boundary, committed
     code = """
 import os, sys
 from terrarium.persistence import Store
-from terrarium.provider_loop import advance_fake_run
+from terrarium.fixtures import advance_fake_run
 def crash(boundary):
     if boundary == sys.argv[2]:
         os._exit(73)

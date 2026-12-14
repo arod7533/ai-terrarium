@@ -30,7 +30,8 @@ PYTHONPATH=src uv run python - <<'PY'
 from tempfile import TemporaryDirectory
 from pathlib import Path
 from terrarium.persistence import Store
-from terrarium.inference import InferenceLedger, FakeProvider
+from terrarium.inference import InferenceLedger
+from terrarium.fixtures import FakeProvider
 
 with TemporaryDirectory() as directory:
     with Store(Path(directory) / "demo.sqlite") as store:
