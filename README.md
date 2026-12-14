@@ -23,7 +23,7 @@ Can useful practices and world-specific knowledge survive complete cohort replac
 
 ## Status
 
-Release 0.1 is in progress: typed world rules, a bounded 18-decision scripted CLI, SQLite persistence, resume and read-only replay are implemented for Room A and Room B. Scripted process-crash recovery tests cover transaction boundaries. Paid inference and spending controls remain unimplemented. No live experiments or empirical social results are claimed.
+Release 0.1 is in progress: typed world rules, a bounded 18-decision scripted CLI, SQLite persistence, resume and read-only replay are implemented for Room A and Room B. A separate inference-ledger API supports budget reservations and conservative dispatch recovery, tested with a fake provider. Live inference, world-loop integration and complete spending controls remain unimplemented. No live experiments or empirical social results are claimed.
 
 ### Run the first checkpoint
 
@@ -36,6 +36,8 @@ PYTHONPATH=src uv run python -m terrarium
 The demo emits JSONL decision records and a summary: 6 moves, 6 waits, 3 rejected moves and 3 malformed proposals. These are deliberately scripted cases, not model performance measurements. See [the first engineering checkpoint](docs/checkpoints/001-loop-context-observability.md) for the decisions and failure modes. Learning focuses on architecture and evidence; routine implementation is assistant-led.
 
 For persistent runs, resume/replay commands and the crash-recovery demonstration, see [checkpoint 2](docs/checkpoints/002-persistence-recovery.md).
+
+For fake-provider billing, budget reservations and uncertain dispatch recovery, see [checkpoint 3](docs/checkpoints/003-inference-ledger.md).
 
 ## Principles
 
