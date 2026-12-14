@@ -21,6 +21,22 @@ Each phase is a release gate, not a promise about delivery dates. Implement only
 
 The [research protocol](research/RESEARCH-QUESTIONS.md) follows the first executable demo rather than delaying it. Refer to [component reuse](research/COMPONENT-REUSE.md) before adding dependencies and preserve the four [learning, portfolio, research and cost gates](research/DIFFERENTIATION.md). No optional DBOS, RAG, MCP, economy or extra UI service is required to start 0.1.
 
+## Each release must stand on its own
+
+Pick **one thing worth watching and one engineering claim worth proving** before writing code. Each release leaves behind a self-contained, inspectable artifact: a replay or test fixture, the command to reproduce it, one deliberate failure, what we measured, and what the outcome does not establish. A short terminal demo and plain JSON are legitimate deliverables; a dashboard or a long civilization run is never required just to make an early milestone shareable. A null result is still an interesting release if the question and test are clear.
+
+| Release | One question worth watching | Standalone artifact |
+|---|---|---|
+| 0.1 | What happens when a model proposes a move the world does not allow? | Terminal replay with a legal move, deliberate wait and rejected move; prove the rejected move leaves world state unchanged. Scripted first; short paid smoke after the cost gate. |
+| 0.2 | With no assigned roles or goals, do three agents coordinate in a shared room or mostly do their own thing? | Short, inspectable shared-room replay with a handoff or an uneventful stretch, annotated with executed actions rather than a fabricated story. |
+| 0.2.1 | Can the observer tell a promised handoff from an actual transfer? | One evidence-linked LangGraph report with a true event, a false claim, and an ambiguous case routed to review. |
+| 0.3 | Does a private notebook change what agents actually do after earlier events scroll out of context? | Matched memory-on/off replays and a few event-based measures, including failures and cost. |
+| 0.4 | What survives when new agents inherit the room but not the founders' memories? | Short paired turnover replay first; expand to the full study only once the contrast is measurable. |
+| 0.5 | Can an outsider understand the history and independently verify the narrator's claims? | Static public chronicle that takes a reader from a claim to the supporting events without access to ZimaOS. |
+| Later | Choose one question before opening the phase, such as whether keyword or semantic search recovers the right artifact, or whether residents follow an unassigned storage rule when space is scarce. | One scoped comparison or demonstration with controls and evidence. Don't start a phase just to install a tool. |
+
+Use the scripted adapter for proof and replay at no inference cost. Measure an 18-turn live smoke before funding longer comparisons, and favor a few matched runs over a single long run. The first live batch can be scoped within a proposed $5 allowance under the existing $20 monthly plan; this is a planning recommendation, not permission to spend. Stop a phase when its demo and teach-back are useful, even if the next feature is tempting.
+
 ## Engineering workflow
 
 For each release: write a small ADR if a decision changes; implement deterministic tests before live inference; run a short smoke test; inspect exact prompts, tool calls and outcomes; record cost and failure cases; publish a release note and one reproducible experiment where applicable. Use versioned fixtures and fake model responses in CI. Do not require live paid APIs in CI.
