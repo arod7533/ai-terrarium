@@ -23,6 +23,18 @@ Each phase is a release gate, not a promise about delivery dates. Implement only
 
 For each release: write a small ADR if a decision changes; implement deterministic tests before live inference; run a short smoke test; inspect exact prompts, tool calls and outcomes; record cost and failure cases; publish a release note and one reproducible experiment where applicable. Use versioned fixtures and fake model responses in CI. Do not require live paid APIs in CI.
 
+## Learning and proof gate for every milestone
+
+Work in small pair-programming checkpoints. Tony owns the key implementation slice; Dot explains tradeoffs, proposes tests, reviews the diff and helps debug. Use hints or a minimal example before handing over a finished solution. Let Tony choose what to write, including when he explicitly wants to delegate supporting work.
+
+1. **Predict:** Explain the concept and one alternative in plain language. Before running anything, Tony predicts the expected behavior and one failure mode.
+2. **Build:** Tony writes the core change or the first failing test. Keep the slice small enough to explain at the end of the session.
+3. **Prove:** Run the smallest reproducible success test and deliberately trigger the failure. Record the command or trace, expected versus observed outcome, and a metric when it matters (cost, latency, reliability, or accuracy). Label fixtures and live results separately.
+4. **Teach back:** Tony explains what failed, which safeguard caught it, and what the experiment did not prove. If the explanation is still fuzzy, work through a different example instead of piling on new tools.
+5. **Close:** Save a short evidence note on the issue or in the release notes: **What I built / how I tested it / what failed / what I learned / what remains unproven.** A Demo or green test alone does not close the learning goal. Only completed, measured work becomes portfolio evidence.
+
+Examples: in 0.1, attempt an illegal move and show that Python rejects it without changing the world; in the recovery spike, kill the process after simulated dispatch and show it will not resend the uncertain request; in 0.2.1, compare a real transfer with a claimed handoff that never happened and show which cases the observer routes to review. These are planned exercises, not results.
+
 ## Proposed repository layout (create as needed)
 
 ```text
