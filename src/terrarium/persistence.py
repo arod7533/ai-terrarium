@@ -1,0 +1,137 @@
+"""Single-writer SQLite ledger. No external calls may run inside these transactions."""
+
+import hashlib
+import json
+import sqlite3
+from pathlib import Path
+
+from terrarium.runner import CONTEXT_VERSION, SCRIPT, resolve_decision
+from terrarium.world import WorldState
+
+
+def encode(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"))
+
+
+def state_hash(state):
+    return hashlib.sha256(encode(state).encode()).hexdigest()
+
+
+def manifest():
+    return {"rules_version": "rooms-v1", "context_version": CONTEXT_VERSION,
+            "provider": "scripted", "script": SCRIPT,
+            "initial_state": WorldState().model_dump()}
+
+
+class Store:
+    def __init__(self, path, readonly=False):
+        self.readonly = readonly
+        self.connection = sqlite3.connect(
+            Path(path).resolve().as_uri() + "?mode=ro" if readonly else path,
+            uri=readonly, isolation_level=None,
+        )
+        self.connection.row_factory = sqlite3.Row
+        self.connection.execute("PRAGMA foreign_keys=ON")
+        version = self.connection.execute("PRAGMA user_version").fetchone()[0]
+        if version not in (0, 1) or (readonly and version != 1):
+            self.connection.close()
+            raise ValueError("Unsupported ledger schema")
+        if not readonly:
+            self.connection.execute("PRAGMA journal_mode=WAL")
+            self.connection.execute("PRAGMA synchronous=FULL")
+            self.connection.executescript("""
+                BEGIN IMMEDIATE;
+                CREATE TABLE IF NOT EXISTS runs (
+                    run_id TEXT PRIMARY KEY,
+                    manifest TEXT NOT NULL,
+                    state TEXT NOT NULL,
+                    cursor INTEGER NOT NULL CHECK(cursor >= 0)
+                );
+                CREATE TABLE IF NOT EXISTS decisions (
+                    run_id TEXT NOT NULL REFERENCES runs(run_id),
+                    decision_id INTEGER NOT NULL CHECK(decision_id > 0),
+                    record TEXT NOT NULL,
+                    state_hash TEXT NOT NULL,
+                    PRIMARY KEY(run_id, decision_id)
+                );
+                PRAGMA user_version=1;
+                COMMIT;
+            """)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.connection.close()
+
+    def create_run(self, run_id):
+        self.connection.execute(
+            "INSERT INTO runs VALUES (?, ?, ?, 0)",
+            (run_id, encode(manifest()), encode(WorldState().model_dump())),
+        )
+
+    def _run(self, run_id):
+        row = self.connection.execute("SELECT * FROM runs WHERE run_id=?", (run_id,)).fetchone()
+        if row is None:
+            raise ValueError(f"Unknown run: {run_id}")
+        return row
+
+    def advance(self, run_id, steps=18, fault=lambda boundary: None):
+        """Commit up to steps NEW decisions; fault is a test-only crash hook."""
+        if steps < 0:
+            raise ValueError("steps must be nonnegative")
+        self.replay(run_id)  # Verify committed history before continuing.
+        if json.loads(self._run(run_id)["manifest"]) != manifest():
+            raise ValueError("Run configuration differs from current runtime; refusing resume")
+        for _ in range(steps):
+            self.connection.execute("BEGIN IMMEDIATE")
+            try:
+                run = self._run(run_id)
+                cursor = run["cursor"]
+                if cursor == len(SCRIPT):
+                    self.connection.rollback()
+                    break
+                previous = self.connection.execute(
+                    "SELECT record FROM decisions WHERE run_id=? AND decision_id=?",
+                    (run_id, cursor),
+                ).fetchone()
+                record = resolve_decision(
+                    run_id, cursor + 1, WorldState.model_validate_json(run["state"]),
+                    json.loads(previous["record"])["result"] if previous else None,
+                    SCRIPT[cursor],
+                )
+                self.connection.execute("INSERT INTO decisions VALUES (?, ?, ?, ?)",
+                    (run_id, cursor + 1, encode(record), state_hash(record["state_after"])))
+                fault("after_insert")
+                self.connection.execute("UPDATE runs SET state=?, cursor=? WHERE run_id=?",
+                    (encode(record["state_after"]), cursor + 1, run_id))
+                fault("before_commit")
+                self.connection.commit()
+            except BaseException:
+                self.connection.rollback()
+                raise
+            fault("after_commit")
+
+    def replay(self, run_id):
+        """Read recorded state transitions only: no resolver or provider invocation."""
+        self.connection.execute("BEGIN")
+        try:
+            run = self._run(run_id)
+            config = json.loads(run["manifest"])
+            state = config["initial_state"]
+            records = []
+            rows = self.connection.execute(
+                "SELECT * FROM decisions WHERE run_id=? ORDER BY decision_id", (run_id,))
+            for expected, row in enumerate(rows, start=1):
+                record = json.loads(row["record"])
+                if (row["decision_id"] != expected or record["decision_id"] != expected
+                        or record["run_id"] != run_id or record["state_before"] != state
+                        or state_hash(record["state_after"]) != row["state_hash"]):
+                    raise ValueError("Decision ledger integrity check failed")
+                state = record["state_after"]
+                records.append(record)
+            if len(records) != run["cursor"] or state != json.loads(run["state"]):
+                raise ValueError("Materialized state/cursor differs from ledger")
+            return records
+        finally:
+            self.connection.rollback()

@@ -26,7 +26,7 @@ def test_wait_preserves_world():
     assert outcome.status == "waited"
 
 
-@pytest.mark.parametrize("destination", ["rooftop", "room_a"])
+@pytest.mark.parametrize("destination", ["room_c", "room_a"])
 def test_illegal_move_preserves_world(destination):
     state = WorldState()
 
