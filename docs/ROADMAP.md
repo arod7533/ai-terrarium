@@ -43,15 +43,22 @@ For each release: write a small ADR if a decision changes; implement determinist
 
 ## Learning and proof gate for every milestone
 
-Work in small pair-programming checkpoints. Tony owns the key implementation slice; Dot explains tradeoffs, proposes tests, reviews the diff and helps debug. Use hints or a minimal example before handing over a finished solution. Let Tony choose what to write, including when he explicitly wants to delegate supporting work.
+Use concept-led engineering checkpoints. The assistant implements routine code; Tony focuses on consequential design decisions, alternatives, failure modes and interpreting evidence. Writing small functions is not the learning gate.
 
-1. **Predict:** Explain the concept and one alternative in plain language. Before running anything, Tony predicts the expected behavior and one failure mode.
-2. **Build:** Tony writes the core change or the first failing test. Keep the slice small enough to explain at the end of the session.
-3. **Prove:** Run the smallest reproducible success test and deliberately trigger the failure. Record the command or trace, expected versus observed outcome, and a metric when it matters (cost, latency, reliability, or accuracy). Label fixtures and live results separately.
-4. **Teach back:** Tony explains what failed, which safeguard caught it, and what the experiment did not prove. If the explanation is still fuzzy, work through a different example instead of piling on new tools.
-5. **Close:** Save a short evidence note on the issue or in the release notes: **What I built / how I tested it / what failed / what I learned / what remains unproven.** A Demo or green test alone does not close the learning goal. Only completed, measured work becomes portfolio evidence.
+For each checkpoint, explain the problem and conventional pattern, compare alternatives, demonstrate a realistic failure, measure the relevant outcome, and state what remains unproven. Capture an interview-ready explanation grounded in actual project evidence, not just terminology.
 
-Examples: in 0.1, attempt an illegal move and show that Python rejects it without changing the world; in the recovery spike, kill the process after simulated dispatch and show it will not resend the uncertain request; in 0.2.1, compare a real transfer with a claimed handoff that never happened and show which cases the observer routes to review. These are planned exercises, not results.
+Cover these areas as the implementation makes them testable:
+
+- Context engineering: explicit observations, prompt structure, token budgets, isolation and untrusted content.
+- Memory: storage versus exposure, bounded recent history, private notebooks, stale records and generation reset.
+- RAG: authorized corpus, chunking, indexing, keyword/semantic retrieval, relevance and separate retrieval/answer evals. Add vectors only after a measured baseline.
+- Agent loops and tools: typed actions, feedback, stopping conditions, authorization and bounded retries.
+- Tests and evals: deterministic invariants versus probabilistic behavior, fixtures, labeled datasets, baselines and judge calibration.
+- Measurement: cost, latency, reliability, denominators, repeated trials and fair comparisons.
+- Logging and tracing: run/decision/attempt identity, exact permitted context, proposals, execution outcomes and usage; keep secrets and hidden reasoning out.
+- Reliability and security: atomic commits, idempotency, ambiguous inference dispatch, prompt injection and spending limits.
+
+Each evidence note records: **Decision / alternatives / demonstrated failure / measurements / limitations / interview explanation.** Scripted fixtures prove execution behavior, not model competence. A legal wait is not a failure in a baseline with no assigned goal.
 
 ## Proposed repository layout (create as needed)
 

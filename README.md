@@ -23,7 +23,17 @@ Can useful practices and world-specific knowledge survive complete cohort replac
 
 ## Status
 
-Planning only. No implementation, experiments or empirical results are claimed. Proposed defaults are subject to validation in early releases.
+Release 0.1 is in progress: typed world rules and a bounded 18-decision scripted CLI are implemented for Room A and Room B. Persistence, recovery, paid inference and spending controls remain unimplemented. No live experiments or empirical social results are claimed.
+
+### Run the first checkpoint
+
+Run `uv sync`, then `uv run pytest`. Run the scripted demo:
+
+```sh
+PYTHONPATH=src uv run python -m terrarium
+```
+
+The demo emits JSONL decision records and a summary: 6 moves, 6 waits, 3 rejected moves and 3 malformed proposals. These are deliberately scripted cases, not model performance measurements. See [the first engineering checkpoint](docs/checkpoints/001-loop-context-observability.md) for the decisions and failure modes. Learning focuses on architecture and evidence; routine implementation is assistant-led.
 
 ## Principles
 
