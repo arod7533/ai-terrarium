@@ -23,6 +23,22 @@ The [research protocol](research/RESEARCH-QUESTIONS.md) follows the first execut
 
 0.1 closed on December 16, 2026; see the [release evidence](releases/0.1/README.md). The private ZimaOS control app was brought forward at the operator’s request. This changes deployment scope, not the single-agent simulation boundary.
 
+## Potential publication avenue
+
+Keep **The Inhabotants** as a lightweight public outlet for Terrarium's actual histories. First prove worthwhile simulation output, then faithful automated publication and returning niche readers. A shared website and branded updates can support optional contributions to continue the experiment. Paid disruptions and paid audience influence are outside the initial plan. Social payouts are speculative; use reader interests and measured operating effort to inform future revenue models. The $10–20k annual operating-profit aspiration remains longer-term, not an initial success criterion.
+
+Develop reusable skills, deterministic checks and bounded automation so agents do most routine work. Future scope includes approved account setup and scheduled posting where supported, with human verification as an explicit exception. Start with one primary social channel; expand only if low-maintenance cross-posting is demonstrated. No account creation or external publication is authorized by this plan. Weak audience results may defer this avenue without invalidating Terrarium. See the [requirements and viability gates](REQUIREMENTS.md#potential-public-avenue-the-inhabotants).
+
+## 0.2 implementation sequence
+
+1. **Shared-world foundation (implemented):** three agents, neutral Room A/B/C with explicit connections, six objects, local observations, fixed round-robin turns and ownership-checked move/pick-up/drop/give/wait actions. `shared_world.py` and its tests are isolated from the released 0.1 runtime so old histories keep their rules.
+2. **Durable multi-agent decisions (implemented, offline-tested):** versioned run schema, atomic world/cursor commits, per-agent feedback, replay and process-crash recovery. Reuse existing billing admission and response settlement; do not hold a database transaction across inference. A resolved invalid action consumes one scheduled decision; transport uncertainty pauses before committing a turn.
+3. **Communication and artifacts (implemented, offline-tested):** scoped messages and public notes with authorship and source event IDs. Distinguish speech and claims from executed transfers. Do not add story-generation machinery to the world reducer.
+4. **Provider/context integration and baseline measurements (implemented, mocked HTTP):** explicit 0.2 action schemas and profiles, observation isolation, action/outcome counts, calls, spend and latency. Old 0.1 manifests must not silently adopt new tools or context.
+5. **Release verification:** inspectable 18-turn scripted interaction/recovery artifact, then separately authorized 18-turn live smoke and bounded 120-turn run. Evaluate DBOS against the explicit recovery implementation before adopting it for unattended work. No live 0.2 support is claimed by the offline foundation.
+
+The immediate milestone is durable shared-state execution, not social publishing. The 0.2.1 read-only observer can later assess whether records contain material worth following, without influencing inhabitants.
+
 ## Each release must stand on its own
 
 Pick **one thing worth watching and one engineering claim worth proving** before writing code. Each release leaves behind a self-contained, inspectable artifact: a replay or test fixture, the command to reproduce it, one deliberate failure, what we measured, and what the outcome does not establish. A short terminal demo and plain JSON are legitimate deliverables; a dashboard or a long civilization run is never required just to make an early milestone shareable. A null result is still an interesting release if the question and test are clear.

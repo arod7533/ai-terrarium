@@ -91,7 +91,8 @@ def test_one_app_process_per_data_directory(tmp_path):
         first.close()
 
 
-def test_paid_controls_use_sdk_ledger_and_pause_after_inflight_decision(tmp_path, monkeypatch):
+@pytest.mark.parametrize("world", ["rooms-v1", "shared-v1"])
+def test_paid_controls_use_sdk_ledger_and_pause_after_inflight_decision(tmp_path, monkeypatch, world):
     from test_openrouter import CATALOG, MODEL, completion
     entered, release = threading.Event(), threading.Event()
     posts = []
@@ -101,7 +102,7 @@ def test_paid_controls_use_sdk_ledger_and_pause_after_inflight_decision(tmp_path
         posts.append(json.loads(request.content))
         entered.set()
         assert release.wait(5)
-        result = completion()
+        result = completion('{"action":{"kind":"wait"}}') if world == "shared-v1" else completion()
         result["id"] = f"receipt-{len(posts)}"
         return httpx.Response(200, json=result)
     def make_client(key):
@@ -114,7 +115,7 @@ def test_paid_controls_use_sdk_ledger_and_pause_after_inflight_decision(tmp_path
     with TestClient(app) as client:
         headers = {"X-Control-Token": app.state.control.token}
         submitted = client.post("/api/runs", headers=headers, json={
-            "mode": "openrouter", "model": MODEL, "endpoint": "example/fp16",
+            "mode": "openrouter", "model": MODEL, "endpoint": "example/fp16", "world_version": world,
             "decisions": 2, "authorize_paid": True})
         assert submitted.status_code == 202
         run_id = submitted.json()["run_id"]
@@ -159,3 +160,23 @@ def test_month_rollover_stops_before_another_dispatch(tmp_path, monkeypatch):
         assert provider.calls == 1
         assert run["summary"]["decisions"] == 1
         assert "month changed" in run["message"]
+
+
+def test_shared_dashboard_120_decisions_and_restart_without_key(tmp_path):
+    data = tmp_path / "data"
+    with TestClient(create_app(data, tmp_path / "missing")) as client:
+        headers = {"X-Control-Token": (data / "control_token").read_text()}
+        submitted = client.post("/api/runs", headers=headers, json={"mode": "fake",
+            "world_version": "shared-v1", "decisions": 120, "close_route": True})
+        assert submitted.status_code == 202
+        run_id = submitted.json()["run_id"]
+        result = wait_for(client, headers, run_id)
+        assert result["status"] == "completed"
+        assert result["summary"]["metrics"]["object_transfers"] == 1
+        assert result["decisions"][-1]["state_after"]["cursor"] == 120
+        assert result["decisions"][-1]["state_after"]["route_closed"] is True
+    with TestClient(create_app(data, tmp_path / "missing")) as client:
+        headers = {"X-Control-Token": (data / "control_token").read_text()}
+        assert client.get("/api/status", headers=headers).json()["active_run"] is None
+        restored = client.get(f"/api/runs/{run_id}", headers=headers).json()
+        assert restored == result

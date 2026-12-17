@@ -47,6 +47,9 @@ def summarize(records: list[dict], metadata: dict, accounting: dict | None = Non
                        attempts=accounting["attempts"], dispatched_attempts=accounting["dispatched_attempts"],
                        unresolved_attempts=accounting["unresolved_attempts"],
                        reserved_microdollars=accounting["reserved"], paused=accounting["paused"])
+    if metadata.get("rules_version") == "shared-v1":
+        from terrarium.measurements import measure
+        summary["metrics"] = measure(records)
     return summary
 
 
@@ -63,7 +66,9 @@ def main() -> None:
         if name != "replay":
             command.add_argument("--steps", type=int, default=18)
         if name == "run":
-            command.add_argument("--provider", choices=("scripted", "fake"), default="scripted")
+            command.add_argument("--provider", choices=("scripted", "fake", "shared"), default="scripted")
+            command.add_argument("--decisions", type=int, choices=(18, 120), default=18)
+            command.add_argument("--close-route", action="store_true")
             command.add_argument("--month", help="Explicit accounting period for fake inference, e.g. 2026-12")
     args = parser.parse_args()
     accounting = None
@@ -75,7 +80,17 @@ def main() -> None:
             parser.error("--steps must be nonnegative")
         with Store(args.db, readonly=args.command == "replay") as store:
             if args.command == "run":
-                if args.provider == "fake":
+                if (args.close_route or args.decisions != 18) and args.provider != "shared":
+                    parser.error("--decisions/--close-route apply to shared-world runs")
+                if args.provider == "shared":
+                    if not args.month:
+                        parser.error("--month is required for synthetic accounting")
+                    from terrarium.fixtures import SharedFixtureProvider
+                    from terrarium.provider_loop import create_provider_run
+                    create_provider_run(store, args.run_id,
+                        SharedFixtureProvider(args.decisions, 60 if args.close_route else None),
+                        args.month, monthly_cap=10000, run_cap=5000)
+                elif args.provider == "fake":
                     if not args.month:
                         parser.error("--month is required for fake-provider runs")
                     from terrarium.fixtures import create_fake_run
@@ -84,14 +99,19 @@ def main() -> None:
                     store.create_run(args.run_id)
             if args.command != "replay":
                 config = json.loads(store._run(args.run_id)["manifest"])
-                if config["provider"] == "fake-fixture-v1":
+                if config["provider"] == "shared-fixture-v1":
+                    from terrarium.fixtures import SharedFixtureProvider
+                    from terrarium.provider_loop import advance_provider_run
+                    advance_provider_run(store, args.run_id, SharedFixtureProvider(
+                        config["decision_limit"], config["initial_state"]["closure_at"]), args.steps)
+                elif config["provider"] == "fake-fixture-v1":
                     from terrarium.fixtures import advance_fake_run
                     advance_fake_run(store, args.run_id, args.steps)
                 else:
                     store.advance(args.run_id, args.steps)
             records = store.replay(args.run_id)
             config = json.loads(store._run(args.run_id)["manifest"])
-            metadata = {"provider": config["provider"], "synthetic": config.get("synthetic", True)}
+            metadata = {**config, "synthetic": config.get("synthetic", True)}
             accounting = store.inference_summary(args.run_id)
     for record in records:
         print(json.dumps(record))

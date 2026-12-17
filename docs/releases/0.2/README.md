@@ -1,0 +1,59 @@
+# 0.2 candidate: three agents sharing one world
+
+Candidate version: `0.2.0rc1`. Implementation and offline verification are available. **0.2 is not closed:** target image validation and separately authorized live 18/120-decision runs are pending. No multi-agent social result is claimed. Explicit operator resume remains the operating model; ADR 009's target DBOS comparison is still pending before unattended operation.
+
+## What changed
+
+Three identical agents begin in Room A with six movable objects. The connected rooms are A ↔ B ↔ C. Actions are move, wait, pick_up, drop, give, speak, read_note and write_note. There are no assigned goals, personas, rewards or activity incentives. Speech is a separate action. Notes attach to physical objects; their last writer and revision are recorded, with older revisions preserved in history.
+
+The round-robin actor comes from the committed cursor. Each agent sees only its room, exits, co-located residents, floor objects, own inventory, own last result and last eight witnessed events. The current state retains the union of those per-agent windows, at most 24 for three residents. Unseen remote events cannot erase local history. Other inventories, remote positions and the complete operator ledger stay out of context. A locally witnessed claim is not proof of the claimed transfer.
+
+The existing budget ledger, response persistence and world transaction are reused. At commit, actor, context and effect are independently validated. Rejected/malformed proposals preserve physics but advance the scheduler once; uncertain dispatch cannot advance a turn and is not automatically resent. Old `rooms-v1` profiles remain unchanged; `shared-v1` uses separate provider/context schemas. Replay is read-only and does not invoke models or reducers.
+
+An optional pinned intervention closes the B–C route after decision 60, before decision 61. It is disabled by default, not an automatic drama generator. Closure cannot be requested by inhabitants or public readers.
+
+## Inspectable offline evidence
+
+[scripted-18.jsonl](scripted-18.jsonl) contains a complete synthetic run through the real persisted inference/world loop. It began with four decisions, resumed in another process, matched read-only replay, and tolerated repeated completed resume without additional calls. Its 18 decisions comprise:
+
+- 2 pickups, 1 give, 1 drop and 5 moves;
+- 2 utterances, 1 note write and 1 read;
+- 2 waits, 2 world rejections and 1 malformed proposal.
+
+The scheduled agents each act six times. Fifteen of 18 proposals execute, 17/18 pass schema validation. These are deliberate fixture proportions, **not measured model quality**. The ledger records 540 synthetic microdollars, 18 fixture invocations, no real model calls, no unresolved attempts and no remaining reservations. Fixture tokens use synthetic usage fields; real prompt/completion-token metrics correctly report no samples. Latency in this artifact measures local fixture execution.
+
+[scripted-120-summary.json](scripted-120-summary.json) records a 120-decision offline run with closure enabled, 3,600 synthetic microdollars, no unresolved attempts or remaining holds. After the first 18 demonstrated actions, the fixture waits: this is a scheduler/recovery/budget check, not a long behavioral experiment. Current-state event retention stays bounded. Tests separately prove that closure rejects an actual B–C move.
+
+153 tests pass as of December 17, 2026; independent review found and corrected observed-event retention, with no remaining blocker. Automated tests cover actual process death around preparation, uncertain dispatch, settlement and world commit; owned/local note access; attributed revision; claim versus transfer; forged actor/effect refusal; local speech visibility; preserved isolated memory; budget pauses; read-only replay; SDK requests and responses in both modes; and dashboard pause/resume/restart including a 120-decision fixture run. Existing 0.1 tests remain applicable. Hosted tests replace only HTTP with synthetic responses; they do not prove the selected live route supports these expanded schemas reliably.
+
+## Run locally without credentials
+
+Use a fresh database/run ID. Synthetic accounting periods are explicit labels; these commands send no network requests.
+
+```sh
+uv sync --locked
+uv run pytest -q
+PYTHONPATH=src uv run python -m terrarium run --db /tmp/terrarium-02.sqlite --run-id shared-demo --provider shared --month 2026-12 --steps 4
+PYTHONPATH=src uv run python -m terrarium resume --db /tmp/terrarium-02.sqlite --run-id shared-demo
+PYTHONPATH=src uv run python -m terrarium replay --db /tmp/terrarium-02.sqlite --run-id shared-demo
+PYTHONPATH=src uv run python -m terrarium run --db /tmp/terrarium-02.sqlite --run-id shared-long --provider shared --month 2026-12 --decisions 120 --steps 120 --close-route
+```
+
+`--steps` means new decisions in this invocation. Completed resume does nothing. A duplicate creation fails rather than replacing history. Both original and shared fixture CLIs are separate from real model execution.
+
+## Target and live qualification
+
+Install the candidate digest through the existing ZimaOS app settings, preserving data/key mounts and ports. Do not restore a source checkout or build tools on the server. Startup never begins a run. Keep the original mounted key and provider key limit.
+
+1. Select **0.2 · three agents**, offline fixture, 18 decisions. Inspect the actual give and note read, then restart and confirm history survives.
+2. For the first live contract check, select the same world, OpenRouter, 18 decisions, a bounded allowance and a currently preflight-qualified exact model/route. Use native tools with 256 maximum output tokens initially; keep route closure off. This requires explicit operator payment authorization in the UI. Catalog and privacy policy must still qualify; do not silently loosen them.
+3. Inspect executed actions versus claims, exact context, routing, token/latency sample counts, billed attempts and failures. A pause or invalid output is evidence to inspect, not something to hide with corrective calls.
+4. Only after reviewing that smoke, separately authorize a bounded 120-decision live run. The two-minute invocation allowance can pause a longer run; resume explicitly within its original month and total cap. No auto-resume or increased spending allowance is implied.
+
+The inspector's metrics use **committed decisions** as their denominator, count waits as valid actions, separate schema failures and world rejections, and report per-agent outcomes, transfers, utterances and note activity. Token totals include reporting counts; latency uses sample count, mean and nearest-rank p95. Run-attempt accounting separately includes billed work without committed decisions. Neither validity nor activity proves cooperation, useful memory or interesting stories.
+
+## Publication and operational boundaries
+
+The Inhabotants remains a potential low-maintenance public outlet for real results, not an objective in inhabitants' prompts. No public site, social accounts, posting automation, monetization or paid disruptions are implemented in 0.2. Observer assessment belongs to 0.2.1. If histories are uneventful, preserve that result rather than invent a storyline.
+
+Known limits: no private notebooks, retrieval, generations, finite resources or autonomous reconciliation of uncertain billing. SQLite is a local single-writer ledger; these process-crash tests do not prove NAS power-loss, backup restoration or unattended operation. The Starlette/httpx TestClient deprecation warning remains nonblocking.

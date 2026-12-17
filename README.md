@@ -28,7 +28,7 @@ Can useful practices and world-specific knowledge survive complete cohort replac
 
 **0.1 is complete:** one agent, two rooms, typed move/wait actions, deterministic world rules, SQLite persistence, bounded inference accounting and zero-inference replay. The private ZimaOS app supports explicit run/pause/resume and history inspection. Structured-output and required native-tool live smokes each completed three valid moves; the operator confirmed live history survived restart.
 
-See the [0.1 release evidence and reproducible replay](docs/releases/0.1/README.md) for acceptance checks, observed costs, failures and limitations. These short compatibility checks establish a working foundation, not model reliability or social results. The temporary server checkout was removed; normal operation uses the ZimaOS app. Next is the scoped 0.2 design, with an evaluation baseline before larger experiments.
+See the [0.1 release evidence and reproducible replay](docs/releases/0.1/README.md) for acceptance checks, observed costs, failures and limitations. These short compatibility checks establish a working foundation, not model reliability or social results. The temporary server checkout was removed; normal operation uses the ZimaOS app. The 0.2 candidate adds three-agent scheduling, shared objects, speech and notes, scoped observations, recovery and descriptive metrics. See the [0.2 candidate verification and run guide](docs/releases/0.2/README.md); live 0.2 qualification is pending.
 
 ### Run the first checkpoint
 

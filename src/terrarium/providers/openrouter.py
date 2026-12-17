@@ -60,7 +60,7 @@ class OpenRouterProvider:
     @classmethod
     def preflight(cls, client, *, model, endpoint, mode, prompt_ceiling, completion_ceiling,
                   request_ceiling="0", max_output_tokens=128, decision_limit=18, pinned_manifest=None,
-                  allow_identity_upgrade=False):
+                  allow_identity_upgrade=False, world_version="rooms-v1", closure_at=None):
         """Discover one exact endpoint, reject unknown fees and pin an immutable rate card.
 
         Price ceilings are USD per token, except request_ceiling (USD per request).
@@ -72,6 +72,10 @@ class OpenRouterProvider:
             raise PreflightError("Choose structured or tools mode separately")
         if client.max_retries != 0 or str(client.base_url) != "https://openrouter.ai/api/v1/":
             raise PreflightError("SDK must use OpenRouter with automatic retries disabled")
+        if world_version not in ("rooms-v1", "shared-v1"):
+            raise PreflightError("Unsupported world version")
+        if closure_at is not None and (world_version != "shared-v1" or type(closure_at) is not int or closure_at < 1):
+            raise PreflightError("Invalid route closure schedule")
         positive_integer(max_output_tokens)
         positive_integer(decision_limit)
         data = client.get(f"/models/{model}/endpoints", cast_to=dict[str, object])["data"]
@@ -130,6 +134,11 @@ class OpenRouterProvider:
         if mode == "tools":
             provider._profile.update(tool_choice="required",
                 parallel_tool_control="parallel_tool_calls" in entry["supported_parameters"])
+        if world_version == "shared-v1":
+            from terrarium.shared_world import initial_world
+            provider._profile.update(rules_version="shared-v1", context_version="shared-v1",
+                initial_state=initial_world(closure_at).model_dump(mode="json"),
+                adapter_version="openrouter-shared-v1-" + mode)
         provider._checked_at = provider._profile["checked_at"]
         if pinned_manifest is not None:
             # Requalify current rates without changing the identity of a saved run.
@@ -192,7 +201,36 @@ class OpenRouterProvider:
             payload["tool_choice"] = "required"
             if profile["parallel_tool_control"]:
                 payload["parallel_tool_calls"] = False
+        if profile["rules_version"] == "shared-v1":
+            from terrarium.shared_world import ACTION_TYPES
+            schemas = []
+            for action_type in ACTION_TYPES:
+                schema = action_type.model_json_schema()
+                schema["properties"]["kind"] = {"type": "string", "enum": [schema["properties"]["kind"]["const"]]}
+                schemas.append(schema)
+            payload["messages"][0]["content"] = context["instructions"]
+            payload["messages"][1]["content"] = json.dumps({key: context[key] for key in (
+                "observation", "previous_result", "recent_events")})
+            if profile["mode"] == "structured":
+                payload["response_format"]["json_schema"]["schema"] = {
+                    "type": "object", "properties": {"action": {"anyOf": schemas}},
+                    "required": ["action"], "additionalProperties": False}
+            else:
+                payload["messages"][0]["content"] += " Call exactly one provided tool. Do not answer with text or Markdown."
+                payload["tools"] = []
+                for schema in schemas:
+                    name = schema["properties"].pop("kind")["enum"][0]
+                    schema["required"] = [key for key in schema["required"] if key != "kind"]
+                    payload["tools"].append({"type": "function", "function": {
+                        "name": name, "description": "Propose the " + name + " world action",
+                        "strict": True, "parameters": schema}})
         return payload
+
+    def tool_names(self):
+        if self._profile["rules_version"] == "shared-v1":
+            from terrarium.shared_world import ACTION_TYPES
+            return tuple(t.model_fields["kind"].annotation.__args__[0] for t in ACTION_TYPES)
+        return ("move", "wait")
 
     def reservation(self, request):
         self._fresh()
@@ -342,7 +380,7 @@ class OpenRouterProvider:
                         function = call.get("function")
                         if (call.get("type") == "function" and isinstance(call.get("id"), str)
                                 and call["id"].strip() and isinstance(function, dict)
-                                and function.get("name") in ("move", "wait")):
+                                and function.get("name") in self.tool_names()):
                             args = json.loads(function.get("arguments") or "")
                             if isinstance(args, dict) and "kind" not in args:
                                 proposal = {"kind": function["name"], **args}

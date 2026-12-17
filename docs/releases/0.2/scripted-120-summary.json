@@ -1,0 +1,78 @@
+{
+  "type": "summary",
+  "provider": "shared-fixture-v1",
+  "synthetic": true,
+  "decisions": 120,
+  "outcomes": {
+    "picked_up": 2,
+    "spoke": 2,
+    "waited": 104,
+    "given": 1,
+    "written": 1,
+    "moved": 5,
+    "rejected": 2,
+    "read": 1,
+    "dropped": 1,
+    "invalid_output": 1
+  },
+  "model_calls": 0,
+  "inference_cost_microdollars": 3600,
+  "inference_cost_usd": 0.0036,
+  "cost_scope": "run_attempts",
+  "committed_decision_cost_microdollars": 3600,
+  "attempts": 120,
+  "dispatched_attempts": 120,
+  "unresolved_attempts": 0,
+  "reserved_microdollars": 0,
+  "paused": false,
+  "metrics": {
+    "denominator": "committed_decisions",
+    "decisions": 120,
+    "executed_actions": 117,
+    "schema_failures": 1,
+    "world_rejections": 2,
+    "executed_action_rate": 0.975,
+    "schema_valid_rate": 0.9916666666666667,
+    "by_agent": {
+      "agent_1": {
+        "picked_up": 1,
+        "given": 1,
+        "rejected": 2,
+        "moved": 1,
+        "invalid_output": 1,
+        "waited": 34
+      },
+      "agent_2": {
+        "spoke": 2,
+        "written": 1,
+        "read": 1,
+        "moved": 1,
+        "waited": 35
+      },
+      "agent_3": {
+        "waited": 35,
+        "moved": 3,
+        "dropped": 1,
+        "picked_up": 1
+      }
+    },
+    "object_transfers": 1,
+    "utterances": 2,
+    "note_reads": 1,
+    "note_writes": 1,
+    "prompt_tokens": {
+      "total": 0,
+      "reported_decisions": 0
+    },
+    "completion_tokens": {
+      "total": 0,
+      "reported_decisions": 0
+    },
+    "latency_ms": {
+      "samples": 120,
+      "mean": 0.029577424478096265,
+      "p95_nearest_rank": 0.033291056752204895
+    }
+  },
+  "latency_note": "Fixture timings measure local synthetic execution, not model latency."
+}

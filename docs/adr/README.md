@@ -1,6 +1,6 @@
 # Architecture decision records
 
-All decisions are proposed, not implemented. Supersede rather than silently edit accepted decisions when experiments or deployment constraints require changes.
+Early records are proposals; consult each record and release evidence for implementation status. Supersede rather than silently edit accepted decisions when experiments or deployment constraints require changes.
 
 | ADR | Decision |
 |---|---|
@@ -14,3 +14,4 @@ All decisions are proposed, not implemented. Supersede rather than silently edit
 | [008](008-societies.md) | Finite economy, social rules and interventions |
 | [009](009-durable-execution.md) | Minimal runner first; gate DBOS on a recovery pilot |
 | [010](010-openrouter-inference.md) | OpenRouter behind a provider-neutral inference adapter |
+| [011](011-shared-world-turns.md) | Implemented candidate: versioned sequential shared-world turns |

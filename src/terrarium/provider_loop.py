@@ -3,7 +3,7 @@
 import json
 
 from terrarium.inference import InferenceLedger
-from terrarium.decisions import build_context, resolve_decision
+from terrarium.domain import runtime
 from terrarium.providers.base import Provider
 
 
@@ -18,6 +18,7 @@ def advance_provider_run(store, run_id, provider: Provider, steps=18, fault=lamb
     config = json.loads(store._run(run_id)["manifest"])
     if config != provider.manifest():
         raise ValueError("Run configuration differs from provider runtime")
+    _, rules = runtime(config)
     ledger = InferenceLedger(store)
     store.replay(run_id)  # Verify history once before scheduling, not once per decision.
     for _ in range(steps):
@@ -28,14 +29,14 @@ def advance_provider_run(store, run_id, provider: Provider, steps=18, fault=lamb
         before_decision()
         state = snapshot["state"]
         previous = snapshot["previous"]
-        context = build_context(state, previous)
+        context = rules.build_context(state, previous)
         request = provider.build_request(context, decision)
         attempt_id = f"{run_id}:{decision}"
         ledger.prepare(attempt_id, run_id, decision, request, provider.reservation(request))
         fault("after_prepare")
         response = ledger.execute(attempt_id, provider, fault=fault)
         attempt = ledger.attempt(attempt_id)
-        record = resolve_decision(run_id, decision, state, previous, response["proposal"])
+        record = rules.resolve_decision(run_id, decision, state, previous, response["proposal"])
         record.update(provider=config["provider"], attempt_id=attempt_id,
                       model_calls=int(not config["synthetic"]), provider_calls=1,
                       inference_cost_microdollars=attempt["actual"],

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from terrarium.decisions import CONTEXT_VERSION, resolve_decision
 from terrarium.world import WorldState
+from terrarium.domain import runtime
 
 
 def encode(value):
@@ -95,7 +96,8 @@ class Store:
         try:
             run = self._run(run_id)
             return {"manifest": json.loads(run["manifest"]), "cursor": run["cursor"],
-                    "state": WorldState.model_validate_json(run["state"]), "previous": self._previous(run)}
+                    "state": runtime(json.loads(run["manifest"]))[0].model_validate_json(run["state"]),
+                    "previous": self._previous(run)}
         finally:
             self.connection.rollback()
 
@@ -126,10 +128,11 @@ class Store:
             if (run["cursor"] + 1 != record["decision_id"]
                     or json.loads(run["state"]) != record["state_before"]):
                 raise ValueError("World state changed before decision commit")
-            expected = resolve_decision(record["run_id"], record["decision_id"],
-                                        WorldState.model_validate_json(run["state"]),
+            state_type, rules = runtime(json.loads(run["manifest"]))
+            expected = rules.resolve_decision(record["run_id"], record["decision_id"],
+                                        state_type.model_validate_json(run["state"]),
                                         self._previous(run), record["proposal"])
-            if any(record[key] != expected[key] for key in ("state_after", "result", "context")):
+            if any(record[key] != expected[key] for key in ("agent_id", "state_after", "result", "context")):
                 raise ValueError("World effect or context differs from authoritative rules")
             self.connection.execute("INSERT INTO decisions VALUES (?,?,?,?)", (
                 record["run_id"], record["decision_id"], encode(record), state_hash(record["state_after"])))
@@ -218,6 +221,12 @@ class Store:
                         or record["run_id"] != run_id or record["state_before"] != state
                         or state_hash(record["state_after"]) != row["state_hash"]):
                     raise ValueError("Decision ledger integrity check failed")
+                if config["rules_version"] == "shared-v1":
+                    actors = state["residents"]
+                    if (state["cursor"] != expected - 1 or record["state_after"]["cursor"] != expected
+                            or record["agent_id"] != actors[(expected - 1) % len(actors)]["id"]
+                            or record["schema_version"] != 2):
+                        raise ValueError("Shared scheduler identity differs from ledger")
                 state = record["state_after"]
                 # Earlier scripted records used a zero-valued display currency field.
                 if ("inference_cost_microdollars" not in record

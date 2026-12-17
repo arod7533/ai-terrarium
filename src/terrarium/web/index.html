@@ -11,6 +11,8 @@
 <section><h2>Runner status</h2><p id="status"></p><button id="readiness" type="button">Check secret and storage · no model calls</button><pre id="readiness-result"></pre></section>
 <section><h2>Start a run</h2><p>Starting or restarting this app never starts a run. Test runs use synthetic responses and cost no credits.</p>
 <form id="run-form">
+<label>World<select id="world"><option value="rooms-v1">0.1 · one agent, two rooms</option><option value="shared-v1">0.2 · three agents, shared objects and notes</option></select></label>
+<label class="check"><input id="close-route" type="checkbox" disabled>Close the Room B–C route after decision 60 (0.2 only)</label>
 <div class="fields"><label>Provider<select id="mode"><option value="fake">Offline fixture · no spending</option><option value="openrouter">OpenRouter · paid inference</option></select></label>
 <label>Decisions<input id="decisions" type="number" min="1" max="18" value="6" required></label>
 <label>Run allowance (USD)<input id="budget" type="number" min="0.001" max="2" step="0.001" value="0.100" required></label></div>
@@ -27,5 +29,5 @@
 </div><button id="start">Start offline test</button></form></section>
 <section><h2>Run history</h2><p>No runs resume automatically after an app restart.</p><div id="runs"></div></section>
 <section id="inspector" hidden><h2>Run inspector</h2><p id="run-status"></p><div class="actions"><button id="pause" type="button">Pause after current decision</button><button id="resume" type="button">Resume this run</button><button id="revalidate" type="button" hidden>Recheck saved routing · no model call</button></div><pre id="summary"></pre><details><summary>Saved request attempts and routing evidence</summary><pre id="attempts"></pre></details><div id="events"></div></section>
-</div><footer>Single agent · Room A / Room B · private operator controls · experimental 0.1</footer>
+</div><footer>Versioned worlds · private operator controls · experimental 0.2</footer>
 </main></body></html>

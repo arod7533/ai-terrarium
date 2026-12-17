@@ -43,7 +43,7 @@ async function inspect(id) {
   $("events").replaceChildren();
   for (const record of run.decisions) {
     const details = document.createElement("details");
-    const summary = document.createElement("summary"); summary.textContent = `Decision ${record.decision_id} · ${record.result.status} · ${record.state_after.location}`;
+    const summary = document.createElement("summary"); summary.textContent = `Decision ${record.decision_id} · ${record.result.status} · ${record.agent_id} · ${record.state_after.location || record.state_after.residents.find(r => r.id === record.agent_id).room}`;
     const pre = document.createElement("pre"); pre.textContent = JSON.stringify(record, null, 2);
     details.append(summary, pre); $("events").append(details);
   }
@@ -52,6 +52,13 @@ $("login-form").addEventListener("submit", async event => {
   event.preventDefault(); token = $("token").value.trim();
   try { await refresh(); sessionStorage.setItem("terrarium-control-token", token); $("token").value = ""; message(""); }
   catch (error) { message(error.message); }
+});
+$("world").addEventListener("change", () => {
+  const shared = $("world").value === "shared-v1";
+  $("decisions").max = shared ? "120" : "18";
+  $("decisions").value = shared ? "18" : "6";
+  $("close-route").disabled = !shared;
+  if (!shared) $("close-route").checked = false;
 });
 $("mode").addEventListener("change", () => {
   const paid = $("mode").value === "openrouter";
@@ -63,7 +70,7 @@ $("readiness").addEventListener("click", async () => {
 });
 $("run-form").addEventListener("submit", async event => {
   event.preventDefault();
-  const body = {mode: $("mode").value, decisions: Number($("decisions").value),
+  const body = {world_version: $("world").value, close_route: $("close-route").checked, mode: $("mode").value, decisions: Number($("decisions").value),
     run_cap_microdollars: Math.round(Number($("budget").value) * 1e6), model: $("model").value.trim(),
     endpoint: $("endpoint").value.trim(), response_mode: $("response-mode").value,
     prompt_ceiling_per_million: Number($("input-price").value), completion_ceiling_per_million: Number($("output-price").value),

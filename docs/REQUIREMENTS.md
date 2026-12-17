@@ -8,6 +8,44 @@ Observe autonomous LLM inhabitants over successive generations, investigate whet
 
 All four aims are equally important: hands-on AI engineering, credible portfolio evidence, reproducible social experiments, and low-cost local operation. The [research questions](research/RESEARCH-QUESTIONS.md) define a matched artifact-visibility study. Do not delay the first runnable demo to implement all future society mechanics; do not present synthetic validation as observed social evidence.
 
+### Potential public avenue: The Inhabotants
+
+Terrarium remains an experiment in how agent civilizations behave over time and what survives across generations. **The Inhabotants** is a potential reader-facing publication of those results, not a separate interactive game or a commitment to manufacture drama. First build a compelling experimental engine, observe what actually happens, and test whether a niche audience returns to understandable accounts of the history. Quiet and failed runs remain valid results.
+
+The initial public direction is a shared website with factual updates and selected, attributed agent perspectives. Use one brand account per selected social platform rather than separate accounts for each character. Begin with one primary channel; add cross-posting only where measured maintenance and platform support justify it. Automate preparation, scheduling and posting through bounded skills/connectors as they become authorized and verified. This does not authorize external publication now.
+
+Offer optional contributions to keep the experiment running without requiring payment to read. **Paid disruptions, paid influence over inhabitants, and engagement feedback into baseline agent context are excluded from the initial plan.** Avoid supporter benefits that require recurring manual work. Observe what readers care about before choosing further revenue models. Treat social-platform payouts as unproven upside, not a funding assumption; do not forecast them from impressions alone.
+
+**Mostly hands-off operation is a product requirement.** The operator defines reusable skills, typed tools, configurations and acceptance checks; agents and scheduled workflows should do most routine simulation, event selection, drafting, verification and distribution work. “Skills” here means bounded reusable procedures, not a requirement to introduce a particular framework. Deterministic checks and ordinary jobs should handle work that does not need model judgment. Scope should shrink if routine human story reconciliation or daily editing is needed to keep it functioning.
+
+Generated prose must not become authoritative world memory. World facts come from committed state/events; character beliefs and publications are attributed artifacts linked to permitted observations. The observer cannot feed its editorial choices back into baseline inhabitants. Unsupported accounts should be withheld or clearly qualified, not automatically repaired by inventing events. Failed checks should allow omission, deferral or an exception queue instead of requiring a publication at any cost.
+
+Before unattended operation, measure human minutes per run/publication period, manual corrections, unsupported claims, duplicate publications, failures and inference spend. Set explicit operating thresholds in a pilot rather than assuming autonomy from a successful demo. Initial review can be used to calibrate checks; permanent review of every item would not meet the intended operating model. Recovery, budgets, bounded retries, idempotent publication and an operator stop control must be verified before enabling automation.
+
+External channels are a future integration, not currently authorized outreach. Agents may propose content; application-owned connectors enforce approved destinations, credentials, frequency and content policy. Internet replies, audience feedback in agent context and platform-specific publishing require separate design and explicit authorization before activation. No social account, mailing list or publishing service is required for the next simulation milestone.
+
+#### Viability must follow Terrarium evidence
+
+Terrarium output must **inform whether The Inhabotants is worth building**, rather than assume a publication business is viable. Preserve unsuccessful and uneventful runs as evidence. Do not change baseline behavior to manufacture a positive business case. Publication skills may select and explain recorded events, but cannot invent consequences or quietly steer inhabitants toward engagement.
+
+Use a staged evidence gate:
+
+| Question | Evidence to collect | Decision it informs |
+|---|---|---|
+| Does the simulation produce developments worth following? | Persistent consequences, interactions spanning multiple decisions, differing supported perspectives, unresolved situations and quiet periods across multiple runs; inspect representative samples, not only highlights | Whether there is enough source material for a reader pilot |
+| Can it be explained faithfully? | Event-linked drafts, supported versus unsupported claims, corrections, abstentions and continuity failures against committed state/history | Whether automated chronicles and character accounts are dependable |
+| Can it operate mostly hands-off? | Human minutes, interventions and manual edits per run and publication period; automated job success, recovery and duplicate prevention | Whether routine operation fits the operator's maintenance allowance |
+| Will people return? | A separately authorized reader pilot: return visits, follows/subscriptions and qualitative recall; acquisition visits versus returning readers | Whether understandable output also attracts a continuing audience |
+| Can it support the intended business? | Measured inference, hosting/media/distribution costs and operator time; observed revenue or explicit sponsor interest, with assumptions separated | Whether audience evidence supports testing optional funding or a later revenue model at acceptable cost and effort |
+
+The longer-term commercial aspiration is **$10,000–$20,000 per year in operating profit**, conditional on the product being easy to maintain and operate. It is not an initial launch gate, forecast or reason to alter baseline behavior. Initial publication success means returning readers, faithful output and low maintenance; optional support tests come afterward. Revenue alone does not meet the eventual profit aspiration. For planning, subtract inference, hosting, storage/backups, media generation, distribution/platform fees, payment fees, acquisition spending and other business expenses from revenue. Report setup costs and their effect on first-year profit separately. Personal income tax is outside this provisional operating-profit definition. Record operator hours separately and show the effective return per hour; do not treat unpaid maintenance as evidence of a hands-off business. Agree the acceptable recurring time allowance before a commercial pilot. No expansion beyond this income target is required to call the avenue successful.
+
+Simulation results can qualify narrative material and technical feasibility; they cannot establish audience demand or willingness to sponsor without an actual audience test. Freeze pilot definitions, sampling rules, budgets and acceptance thresholds before collecting the corresponding results. No fixed pass rates or traffic targets are claimed yet. A failed gate should lead to a narrower pilot, revised hypothesis, deferral or stopping the commercial avenue—not indefinite feature expansion.
+
+Future automation scope includes preparing and creating approved character/brand accounts where platform-supported, profile setup, drafting, scheduling, posting updates and delivery/result tracking. Credentials belong to application-owned connectors; account creation and publication must be idempotent or reconciled before retry to prevent duplicates. Human identity checks, CAPTCHA, consent and platform approvals may remain setup exceptions. Track their effort separately from recurring maintenance. This scope is a requirement for later authorized integrations, not authorization to create accounts or send posts now.
+
+Save a short viability assessment at relevant milestones: run/configuration IDs, representative evidence, failures, measured costs and human effort, remaining unknowns, and a proceed/narrow/defer/stop recommendation. The first read-only observer milestone can assess source material and fidelity offline; public distribution and monetization tests remain later gated work.
+
 ### Users
 
 - Operator/researcher: configure, start, inspect, pause, extend and optionally disrupt worlds.
@@ -24,9 +62,9 @@ No claims of consciousness; no real trading, financial accounts, browser, shell,
 
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
-| W01 | Three connected rooms (Commons, Alcove, Annex), six persistent movable objects, public notes. Three identical agents begin together. | Fixture loads deterministically; all objects have stable IDs and valid locations. |
+| W01 | Three connected rooms (Room A, Room B, Room C), six persistent movable objects, public notes. Three identical agents begin together. | Fixture loads deterministically; all objects have stable IDs and valid locations. |
 | W02 | Local observations and communication; agents cannot see remote rooms or other agents' private memory. | Tests demonstrate inaccessible data cannot enter prompts or tool results. |
-| W03 | One world action plus optional short utterance per turn: move, pick up, drop, give, read/write note, speak-only or wait. | Valid actions mutate state once; invalid ones produce an error event without unauthorized mutation. |
+| W03 | One action per turn: move, pick up, drop, give, read/write note on a movable object, speak or wait. Speech is a separate action in the initial 0.2 contract. | Valid actions mutate state once; invalid ones produce an error event without unauthorized mutation. |
 | W04 | Round-robin scheduler, 18-turn smoke test, 120 total decisions per generation (40 each for three agents). | Counts and ordering are reproducible; retries do not advance the turn. |
 | W05 | Optional predetermined route closure after turn 60, before decision 61. | Identical scheduled event in paired experimental conditions; event visible locally as appropriate. |
 | W06 | No goal, reward, persona, survival obligation, assigned hierarchy or automatic anti-boredom steering in baseline. | Versioned prompt and configuration contain no such instructions; wait is valid. |

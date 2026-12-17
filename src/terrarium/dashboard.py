@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from terrarium.fixtures import FixtureProvider
+from terrarium.fixtures import FixtureProvider, SharedFixtureProvider
 from terrarium.inference import InferenceLedger, Paused
 from terrarium.persistence import Store, encode
 from terrarium.provider_loop import advance_provider_run, create_provider_run
@@ -36,7 +36,9 @@ LOG = logging.getLogger("uvicorn.error")
 class RunSpec(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     mode: Literal["fake", "openrouter"] = "fake"
-    decisions: int = Field(default=6, ge=1, le=18)
+    world_version: Literal["rooms-v1", "shared-v1"] = "rooms-v1"
+    close_route: bool = False
+    decisions: int = Field(default=6, ge=1, le=120)
     run_cap_microdollars: int = Field(default=100_000, ge=1000, le=2_000_000)
     model: str = Field(default="", max_length=160)
     endpoint: str = Field(default="", max_length=160)
@@ -48,6 +50,8 @@ class RunSpec(BaseModel):
 
     @model_validator(mode="after")
     def explicit_payment(self):
+        if self.world_version == "rooms-v1" and (self.decisions > 18 or self.close_route):
+            raise ValueError("Single-agent runs allow at most 18 decisions and no route closure")
         if self.mode == "openrouter" and (not self.authorize_paid or not self.model.strip() or not self.endpoint.strip()):
             raise ValueError("Paid runs require authorization, an exact model ID and endpoint tag")
         return self
@@ -140,7 +144,8 @@ class Controller:
                     mode=spec.response_mode, prompt_ceiling=str(spec.prompt_ceiling_per_million / 1_000_000),
                     completion_ceiling=str(spec.completion_ceiling_per_million / 1_000_000),
                     max_output_tokens=spec.max_output_tokens, decision_limit=spec.decisions,
-                    pinned_manifest=json.loads(store._run(run_id)["manifest"]), allow_identity_upgrade=True)
+                    pinned_manifest=json.loads(store._run(run_id)["manifest"]), allow_identity_upgrade=True,
+                    world_version=spec.world_version, closure_at=60 if spec.close_route else None)
                 candidate = next(row for row in job["attempts"] if row["pause_reason"] == "Missing or unexpected routing evidence, fallback or request transformation")
                 InferenceLedger(store).revalidate_routing(candidate["attempt_id"], provider)
             self.update(run_id, "paused", "Saved response verified without a model call. Resume explicitly to continue.")
@@ -205,14 +210,16 @@ class Controller:
                         raise Paused("This run belongs to another accounting month. Start a new run instead.")
                 pinned = json.loads(store._run(run_id)["manifest"]) if resume else None
                 if spec.mode == "fake":
-                    provider = FixtureProvider()
+                    provider = (SharedFixtureProvider(spec.decisions, 60 if spec.close_route else None)
+                                if spec.world_version == "shared-v1" else FixtureProvider())
                 else:
                     client = client_for(read_api_key(self.secret_file))
                     provider = OpenRouterProvider.preflight(client, model=spec.model, endpoint=spec.endpoint,
                         mode=spec.response_mode, prompt_ceiling=str(spec.prompt_ceiling_per_million / 1_000_000),
                         completion_ceiling=str(spec.completion_ceiling_per_million / 1_000_000),
                         max_output_tokens=spec.max_output_tokens, decision_limit=spec.decisions,
-                        pinned_manifest=pinned)
+                        pinned_manifest=pinned, world_version=spec.world_version,
+                        closure_at=60 if spec.close_route else None)
                 if not resume:
                     create_provider_run(store, run_id, provider, month,
                                         MONTHLY_CAP, spec.run_cap_microdollars)

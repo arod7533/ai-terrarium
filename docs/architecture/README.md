@@ -14,11 +14,11 @@ Read in this order:
 
 ## Current boundary
 
-Release 0.1 is in progress. Scripted and fake-provider runs work through the CLI. The shared provider loop and OpenRouter adapter exist, with OpenRouter tested through mocked HTTP only. There is no live-provider CLI, deployed private runner, persistent agent memory, RAG, multi-agent scheduler or narrator yet.
+Release 0.1 is complete. One agent can move or wait between two rooms. The CLI supports scripted and fake-provider runs; the private ZimaOS app supports bounded hosted runs through OpenRouter, explicit pause/resume and history inspection. Both structured-output and native-tool live smokes completed, and the operator verified history across restart. See the [release evidence and limitations](../releases/0.1/README.md).
 
-A private FastAPI control app now provides authenticated browser controls for readiness, bounded fake/hosted runs, pause/resume and history inspection. Its tests use mocked hosted HTTP; actual ZimaOS installation and live inference are not claimed. See [the app deployment guide](../ZIMAOS-APP.md). This brings a narrow portion of the planned private UI forward for operator convenience; it does not implement the multi-agent release.
+The scripted CLI bypasses inference accounting. The fake provider exercises the shared inference lifecycle with synthetic responses and prices. Hosted runs use the same lifecycle with actual provider responses and recorded billing. Automated tests replace hosted HTTP; live smoke evidence is recorded separately.
 
-The scripted CLI is a deterministic fixture path that bypasses inference accounting. The fake-provider CLI exercises the shared inference lifecycle with synthetic prices. Hosted adapters use that shared lifecycle through the Python API; tests do not constitute live operational validation.
+The 0.2 candidate implements three-agent round-robin scheduling, object ownership, local speech and public notes through versioned shared-world rules. Its hosted contracts are tested with mocked HTTP; live 0.2 verification is pending. Private notebooks, RAG, narrator and static public viewer remain planned. Stored operator history is not automatically exposed as agent memory.
 
 ## How these docs fit together
 

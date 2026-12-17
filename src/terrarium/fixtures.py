@@ -71,3 +71,53 @@ def advance_fake_run(store, run_id, steps=18, provider=None, fault=lambda bounda
                 return provider(request)
         adapter = InjectedFixture()
     return advance_provider_run(store, run_id, adapter, steps=steps, fault=fault)
+
+
+# Explicit demonstration, not an instruction policy used by real inhabitants.
+SHARED_SCRIPT = [
+    {"kind": "pick_up", "object_id": "object_1"},
+    {"kind": "speak", "text": "I will give object_1 to agent_3."},
+    {"kind": "wait"},
+    {"kind": "give", "object_id": "object_1", "recipient": "agent_3"},
+    {"kind": "write_note", "object_id": "object_2", "text": "Object_1 was given to agent_3."},
+    {"kind": "move", "destination": "room_b"},
+    {"kind": "move", "destination": "room_c"},  # no A-C doorway
+    {"kind": "read_note", "object_id": "object_2"},
+    {"kind": "drop", "object_id": "object_1"},
+    {"kind": "move", "destination": "room_b"},
+    {"kind": "move", "destination": "room_b"},
+    {"kind": "pick_up", "object_id": "object_1"},
+    {"kind": "give", "object_id": "object_1", "recipient": "agent_2"},  # not held
+    {"kind": "speak", "text": "I saw the object here."},
+    {"kind": "move", "destination": "room_c"},
+    {"kind": "wait", "unsupported": True},
+    {"kind": "wait"},
+    {"kind": "move", "destination": "room_b"},
+]
+
+
+class SharedFixtureProvider(FixtureProvider):
+    def __init__(self, decision_limit=18, closure_at=None):
+        super().__init__()
+        from terrarium.shared_world import initial_world
+        if type(decision_limit) is not int or not 1 <= decision_limit <= 120:
+            raise ValueError("Shared fixture allows 1–120 decisions")
+        self.profile = {"rules_version": "shared-v1", "context_version": "shared-v1",
+            "initial_state": initial_world(closure_at).model_dump(mode="json"),
+            "provider": "shared-fixture-v1", "synthetic": True,
+            "decision_limit": decision_limit, "max_output_tokens": 256,
+            "script": SHARED_SCRIPT, "reserve_microdollars": 80, "fake_cost_microdollars": 30}
+
+    def manifest(self):
+        from copy import deepcopy
+        return deepcopy(self.profile)
+
+    def build_request(self, context, decision):
+        return {"model": "shared-fixture-v1", "decision_id": decision,
+                "max_output_tokens": 256, "context": context}
+
+    def __call__(self, request):
+        self.calls += 1
+        decision = request["decision_id"]
+        proposal = SHARED_SCRIPT[decision - 1] if decision <= len(SHARED_SCRIPT) else {"kind": "wait"}
+        return ProviderResult(proposal, 30, {"input_tokens": 10, "output_tokens": 4}, f"shared-{decision}")
