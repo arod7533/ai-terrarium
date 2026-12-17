@@ -1,0 +1,272 @@
+"""Private single-worker control app. Startup never dispatches model requests."""
+
+import fcntl
+import json
+import logging
+import os
+import secrets
+import threading
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from time import monotonic
+from typing import Literal
+from uuid import uuid4
+
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from terrarium.fixtures import FixtureProvider
+from terrarium.inference import Paused
+from terrarium.persistence import Store, encode
+from terrarium.provider_loop import advance_provider_run, create_provider_run
+from terrarium.providers.openrouter import OpenRouterProvider, PreflightError, client_for
+from terrarium.readiness import ReadinessError, check_readiness, read_api_key
+from terrarium.runner import summarize
+
+
+MONTHLY_CAP = 20_000_000
+MAX_SECONDS = 120
+STATIC = Path(__file__).with_name("web")
+LOG = logging.getLogger("uvicorn.error")
+
+
+class RunSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    mode: Literal["fake", "openrouter"] = "fake"
+    decisions: int = Field(default=6, ge=1, le=18)
+    run_cap_microdollars: int = Field(default=100_000, ge=1000, le=2_000_000)
+    model: str = Field(default="", max_length=160)
+    endpoint: str = Field(default="", max_length=160)
+    response_mode: Literal["structured", "tools"] = "structured"
+    prompt_ceiling_per_million: float = Field(default=1, ge=0, le=100, allow_inf_nan=False)
+    completion_ceiling_per_million: float = Field(default=5, ge=0, le=500, allow_inf_nan=False)
+    max_output_tokens: int = Field(default=128, ge=16, le=256)
+    authorize_paid: bool = False
+
+    @model_validator(mode="after")
+    def explicit_payment(self):
+        if self.mode == "openrouter" and (not self.authorize_paid or not self.model.strip() or not self.endpoint.strip()):
+            raise ValueError("Paid runs require authorization, an exact model ID and endpoint tag")
+        return self
+
+
+class Controller:
+    def __init__(self, directory, secret_file):
+        self.directory = Path(directory)
+        self.directory.mkdir(parents=True, exist_ok=True)
+        self.database = self.directory / "terrarium.sqlite"
+        self.secret_file = Path(secret_file)
+        self.process_lock = (self.directory / "app.lock").open("a+")
+        try:
+            fcntl.flock(self.process_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self.process_lock.close()
+            raise RuntimeError("Another Terrarium app already owns this data directory") from None
+        self.busy = threading.Lock()
+        self.stop = threading.Event()
+        self.thread = None
+        self.active_run = None
+        try:
+            token_file = self.directory / "control_token"
+            try:
+                fd = os.open(token_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                self.token = token_file.read_text().strip()
+                if len(self.token) < 32:
+                    raise RuntimeError("Invalid saved control token")
+            else:
+                self.token = secrets.token_urlsafe(32)
+                with os.fdopen(fd, "w") as output:
+                    output.write(self.token)
+            with Store(self.database) as store:
+                store.connection.execute("""CREATE TABLE IF NOT EXISTS app_runs (
+                    run_id TEXT PRIMARY KEY, spec TEXT NOT NULL, status TEXT NOT NULL,
+                    message TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+                store.connection.execute("""UPDATE app_runs SET status='interrupted',
+                    message='App restarted. Nothing was automatically resumed.'
+                    WHERE status IN ('queued','running','pausing')""")
+        except BaseException:
+            self.process_lock.close()
+            raise
+        LOG.warning("Terrarium control-page access token (not the OpenRouter key): %s", self.token)
+
+    def close(self):
+        self.stop.set()
+        if self.thread:
+            self.thread.join(timeout=35)
+            if self.thread.is_alive():
+                # Keep the file lock until process termination while a request is in flight.
+                return
+        self.process_lock.close()
+
+    def update(self, run_id, status, message):
+        with Store(self.database) as store:
+            store.connection.execute("UPDATE app_runs SET status=?,message=? WHERE run_id=?", (status, message, run_id))
+
+    def detail(self, run_id):
+        with Store(self.database, readonly=True) as store:
+            job = store.connection.execute("SELECT * FROM app_runs WHERE run_id=?", (run_id,)).fetchone()
+            if job is None:
+                raise HTTPException(404, "Unknown run")
+            world = store.connection.execute("SELECT manifest FROM runs WHERE run_id=?", (run_id,)).fetchone()
+            records = store.replay(run_id) if world else []
+            summary = summarize(records, json.loads(world[0]), store.inference_summary(run_id)) if world else None
+            return {"run_id": run_id, "status": job["status"], "message": job["message"],
+                    "spec": json.loads(job["spec"]), "summary": summary, "decisions": records}
+
+    def launch(self, spec, run_id=None):
+        if not self.busy.acquire(blocking=False):
+            raise HTTPException(409, "Another run is active. Pause it or wait for completion.")
+        try:
+            resume = run_id is not None
+            if resume:
+                job = self.detail(run_id)
+                spec = RunSpec.model_validate(job["spec"])
+                if job["status"] not in ("paused", "interrupted", "failed"):
+                    raise HTTPException(409, "This run cannot be resumed")
+                with Store(self.database, readonly=True) as store:
+                    if not store.connection.execute("SELECT 1 FROM runs WHERE run_id=?", (run_id,)).fetchone():
+                        raise HTTPException(409, "No run was created. Correct the setup and start a new run.")
+            else:
+                run_id = str(uuid4())
+                with Store(self.database) as store:
+                    store.connection.execute("INSERT INTO app_runs(run_id,spec,status,message) VALUES (?,?,'queued','Waiting for local validation')",
+                                             (run_id, spec.model_dump_json()))
+            self.stop.clear()
+            self.active_run = run_id
+            self.thread = threading.Thread(target=self.work, args=(run_id, spec, resume), daemon=True)
+            self.thread.start()
+            return {"run_id": run_id}
+        except BaseException:
+            self.busy.release()
+            raise
+
+    def work(self, run_id, spec, resume):
+        client = None
+        started = monotonic()
+        month = datetime.now(timezone.utc).strftime("%Y-%m")
+        def boundary():
+            if self.stop.is_set():
+                raise Paused("Paused by operator after the current decision")
+            if monotonic() - started >= MAX_SECONDS:
+                raise Paused("Session time allowance reached before the next decision")
+            if datetime.now(timezone.utc).strftime("%Y-%m") != month:
+                raise Paused("Accounting month changed. Start a new run instead.")
+        try:
+            self.update(run_id, "running", "Validating configuration")
+            with Store(self.database) as store:
+                if resume:
+                    accounting = store.connection.execute("SELECT month_budget FROM inference_runs WHERE run_id=?", (run_id,)).fetchone()
+                    if not accounting or not accounting[0].endswith(f":{month}"):
+                        raise Paused("This run belongs to another accounting month. Start a new run instead.")
+                pinned = json.loads(store._run(run_id)["manifest"]) if resume else None
+                if spec.mode == "fake":
+                    provider = FixtureProvider()
+                else:
+                    client = client_for(read_api_key(self.secret_file))
+                    provider = OpenRouterProvider.preflight(client, model=spec.model, endpoint=spec.endpoint,
+                        mode=spec.response_mode, prompt_ceiling=str(spec.prompt_ceiling_per_million / 1_000_000),
+                        completion_ceiling=str(spec.completion_ceiling_per_million / 1_000_000),
+                        max_output_tokens=spec.max_output_tokens, decision_limit=spec.decisions,
+                        pinned_manifest=pinned)
+                if not resume:
+                    create_provider_run(store, run_id, provider, month,
+                                        MONTHLY_CAP, spec.run_cap_microdollars)
+                self.update(run_id, "running", "Executing bounded decisions")
+                remaining = max(0, spec.decisions - store.snapshot(run_id)["cursor"])
+                advance_provider_run(store, run_id, provider, steps=remaining, before_decision=boundary)
+            self.update(run_id, "completed", "Requested decisions completed")
+        except (Paused, PreflightError, ReadinessError) as error:
+            self.update(run_id, "paused", str(error))
+        except Exception as error:
+            self.update(run_id, "failed", f"Stopped safely ({type(error).__name__}). Inspect private records before retrying.")
+            LOG.error("Run %s stopped: %s", run_id, type(error).__name__)
+        finally:
+            try:
+                if client:
+                    client.close()
+            finally:
+                self.active_run = None
+                self.busy.release()
+
+
+def create_app(data_dir="/data", secret_file="/run/secrets/openrouter_api_key"):
+    @asynccontextmanager
+    async def lifespan(app):
+        app.state.control = Controller(data_dir, secret_file)
+        try:
+            yield
+        finally:
+            app.state.control.close()
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+    def authenticated(x_control_token: str = Header(default="")):
+        if not secrets.compare_digest(x_control_token.encode(), app.state.control.token.encode()):
+            raise HTTPException(401, "Enter the control-page token from the ZimaOS app logs")
+
+    @app.middleware("http")
+    async def headers(request, call_next):
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'"
+        return response
+
+    @app.get("/healthz")
+    def health():
+        return {"status": "ok"}
+
+    @app.get("/")
+    def home():
+        return FileResponse(STATIC / "index.html")
+
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+    @app.get("/api/status", dependencies=[Depends(authenticated)])
+    def status():
+        control = app.state.control
+        with Store(control.database, readonly=True) as store:
+            jobs = [dict(row) for row in store.connection.execute("SELECT run_id,status,message,created_at FROM app_runs ORDER BY rowid DESC LIMIT 100")]
+        return {"active_run": control.active_run, "secret_file_present": control.secret_file.is_file(),
+                "monthly_cap_microdollars": MONTHLY_CAP, "max_session_seconds": MAX_SECONDS, "runs": jobs}
+
+    @app.post("/api/readiness", dependencies=[Depends(authenticated)])
+    def readiness():
+        try:
+            return check_readiness(secret_file, data_dir)
+        except ReadinessError as error:
+            raise HTTPException(400, str(error)) from None
+
+    @app.post("/api/runs", status_code=202, dependencies=[Depends(authenticated)])
+    def start(spec: RunSpec):
+        return app.state.control.launch(spec)
+
+    @app.get("/api/runs/{run_id}", dependencies=[Depends(authenticated)])
+    def detail(run_id: str):
+        return app.state.control.detail(run_id)
+
+    @app.post("/api/runs/{run_id}/pause", dependencies=[Depends(authenticated)])
+    def pause(run_id: str):
+        control = app.state.control
+        if control.active_run != run_id:
+            raise HTTPException(409, "This run is not active")
+        control.stop.set()
+        return {"message": "Pause requested; any in-flight decision will finish safely"}
+
+    @app.post("/api/runs/{run_id}/resume", status_code=202, dependencies=[Depends(authenticated)])
+    def resume(run_id: str):
+        return app.state.control.launch(None, run_id)
+
+    return app
+
+
+def main():
+    import uvicorn
+    uvicorn.run(create_app(), host="0.0.0.0", port=8080, workers=1, access_log=False)
+
+
+if __name__ == "__main__":
+    main()

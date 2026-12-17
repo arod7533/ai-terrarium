@@ -9,6 +9,8 @@ flowchart TD
     CLI["CLI: runner.py"] --> Script["Scripted fixture path"]
     CLI --> Fixture["Fake adapter: fixtures.py"]
     API["Python API / mocked HTTP tests"] --> OR["OpenRouter adapter: providers/openrouter.py"]
+    UI["Private control page: dashboard.py"] --> Loop
+    UI --> OR
     Fixture --> Loop["Shared decision loop: provider_loop.py"]
     OR --> Loop
     Loop --> Context["Context and validation: decisions.py"]
@@ -37,6 +39,7 @@ Arrows show calls/data dependencies, not deployment services. These are Python m
 | [inference.py](../../src/terrarium/inference.py) | Reservations, dispatch markers, settlement and admission pauses | Duplicate paid dispatch after an uncertain request |
 | [persistence.py](../../src/terrarium/persistence.py) | Verified atomic world commits, bounded snapshots, cursor, replay and read-only accounting summaries | Fabricated effects, partial world updates or duplicate decision identities |
 | [fixtures.py](../../src/terrarium/fixtures.py) | Scripted proposals, synthetic prices and injected failures | Test behavior becoming a hidden production policy |
+| [dashboard.py](../../src/terrarium/dashboard.py) | Authenticated private controls, one worker, persisted operator status and explicit run requests | Startup triggering spending, concurrent app workers or lost operator run status |
 
 ## Trust boundaries
 
@@ -44,6 +47,6 @@ The provider cannot write world state. Even strict structured output is only a p
 
 Secrets belong to the transport client. The application does not read a key automatically, and persisted request envelopes omit authorization headers. Private records are not ready-made public exports; publication filtering remains planned.
 
-The proposed private ZimaOS runner and static public viewer are future deployment boundaries. The current diagrams do not claim those systems are running.
+The private ZimaOS app packaging is implemented but awaits target installation verification. The static public viewer remains planned. The current diagrams do not claim either system is deployed.
 
 Interview takeaway: adapters own provider differences; domain code owns physics; the ledger owns admission; storage owns committed effects. A framework or a model response does not replace those responsibilities.

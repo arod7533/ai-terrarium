@@ -1,0 +1,161 @@
+import json
+import threading
+from time import monotonic, sleep
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from terrarium.dashboard import Controller, create_app
+from terrarium.persistence import Store
+from terrarium.providers.openrouter import client_for
+
+
+def wait_for(client, headers, run_id, status=None):
+    deadline = monotonic() + 10
+    while monotonic() < deadline:
+        result = client.get(f"/api/runs/{run_id}", headers=headers).json()
+        if result["status"] == status or (status is None and result["status"] in ("completed", "failed", "paused")):
+            return result
+        sleep(0.01)
+    pytest.fail(f"Run did not reach expected status: {result}")
+
+
+def test_app_start_auth_and_offline_run_use_real_persistence(tmp_path):
+    secret = tmp_path / "key"
+    secret.write_text("fixture-openrouter-secret-not-real")
+    data = tmp_path / "data"
+    app = create_app(data, secret)
+    with TestClient(app) as client:
+        assert client.get("/").status_code == 200
+        assert client.get("/static/app.js").status_code == 200
+        assert client.get("/healthz").json() == {"status": "ok"}
+        assert client.get("/api/status").status_code == 401
+        assert client.post("/api/runs", json={"mode": "fake"}).status_code == 401
+        headers = {"X-Control-Token": app.state.control.token}
+        assert client.get("/api/status", headers=headers).json()["runs"] == []
+        result = client.post("/api/readiness", headers=headers).json()
+        assert result["network_requests"] == 0
+        assert result["key_validated_with_provider"] is False
+        submitted = client.post("/api/runs", headers=headers, json={"mode": "fake", "decisions": 6})
+        assert submitted.status_code == 202
+        run_id = submitted.json()["run_id"]
+        run = wait_for(client, headers, run_id)
+        assert run["status"] == "completed"
+        assert len(run["decisions"]) == 6
+        assert run["summary"]["inference_cost_microdollars"] == 180
+        assert run["summary"]["model_calls"] == 0
+        assert secret.read_text() not in json.dumps(run)
+    with TestClient(create_app(data, secret)) as client:
+        headers = {"X-Control-Token": app.state.control.token}
+        runs = client.get("/api/status", headers=headers).json()["runs"]
+        assert runs[0]["status"] == "completed"
+        assert client.get(f"/api/runs/{run_id}", headers=headers).json()["summary"]["decisions"] == 6
+
+
+def test_startup_marks_interrupted_runs_and_never_dispatches(tmp_path, monkeypatch):
+    data = tmp_path / "data"
+    controller = Controller(data, tmp_path / "missing-key")
+    with Store(controller.database) as store:
+        store.connection.execute("INSERT INTO app_runs(run_id,spec,status,message) VALUES ('interrupted','{}','running','old')")
+    controller.close()
+    def forbidden(*args, **kwargs):
+        pytest.fail("App startup contacted a provider")
+    monkeypatch.setattr("terrarium.dashboard.client_for", forbidden)
+    with TestClient(create_app(data, tmp_path / "missing-key")) as client:
+        headers = {"X-Control-Token": (data / "control_token").read_text()}
+        state = client.get("/api/status", headers=headers).json()
+        assert state["active_run"] is None
+        assert state["runs"][0]["status"] == "interrupted"
+
+
+@pytest.mark.parametrize("body", [
+    {"mode": "openrouter", "model": "example/model", "endpoint": "example"},
+    {"mode": "fake", "decisions": 19}, {"mode": "fake", "run_cap_microdollars": 2000001},
+    {"mode": "fake", "max_output_tokens": 257}, {"mode": "fake", "arbitrary_tool": "shell"},
+])
+def test_invalid_or_unauthorized_paid_runs_are_rejected_before_worker(tmp_path, body):
+    app = create_app(tmp_path / "data", tmp_path / "missing")
+    with TestClient(app) as client:
+        headers = {"X-Control-Token": app.state.control.token}
+        assert client.post("/api/runs", headers=headers, json=body).status_code == 422
+        assert client.get("/api/status", headers=headers).json()["runs"] == []
+
+
+def test_one_app_process_per_data_directory(tmp_path):
+    first = Controller(tmp_path, tmp_path / "missing")
+    try:
+        with pytest.raises(RuntimeError, match="already owns"):
+            Controller(tmp_path, tmp_path / "missing")
+    finally:
+        first.close()
+
+
+def test_paid_controls_use_sdk_ledger_and_pause_after_inflight_decision(tmp_path, monkeypatch):
+    from test_openrouter import CATALOG, MODEL, completion
+    entered, release = threading.Event(), threading.Event()
+    posts = []
+    def handler(request):
+        if request.method == "GET":
+            return httpx.Response(200, json=CATALOG)
+        posts.append(json.loads(request.content))
+        entered.set()
+        assert release.wait(5)
+        result = completion()
+        result["id"] = f"receipt-{len(posts)}"
+        return httpx.Response(200, json=result)
+    def make_client(key):
+        assert key == "fixture-key-not-real"
+        return client_for(key, httpx.Client(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr("terrarium.dashboard.client_for", make_client)
+    secret = tmp_path / "key"
+    secret.write_text("fixture-key-not-real")
+    app = create_app(tmp_path / "data", secret)
+    with TestClient(app) as client:
+        headers = {"X-Control-Token": app.state.control.token}
+        submitted = client.post("/api/runs", headers=headers, json={
+            "mode": "openrouter", "model": MODEL, "endpoint": "example/fp16",
+            "decisions": 2, "authorize_paid": True})
+        assert submitted.status_code == 202
+        run_id = submitted.json()["run_id"]
+        assert entered.wait(5)
+        assert client.post("/api/runs", headers=headers, json={"mode": "fake"}).status_code == 409
+        assert client.post(f"/api/runs/{run_id}/pause", headers=headers).status_code == 200
+        release.set()
+        run = wait_for(client, headers, run_id, "paused")
+        assert len(posts) == 1
+        assert len(run["decisions"]) == 1
+        assert run["summary"]["inference_cost_microdollars"] == 41
+        assert "fixture-key-not-real" not in json.dumps(run)
+        resumed = client.post(f"/api/runs/{run_id}/resume", headers=headers)
+        assert resumed.status_code == 202
+        run = wait_for(client, headers, run_id, "completed")
+        assert len(posts) == 2
+        assert run["summary"]["decisions"] == 2
+        assert run["summary"]["inference_cost_microdollars"] == 82
+
+
+def test_month_rollover_stops_before_another_dispatch(tmp_path, monkeypatch):
+    from datetime import datetime, timezone
+    from terrarium.fixtures import FixtureProvider
+    clock = [datetime(2026, 12, 31, 23, 59, tzinfo=timezone.utc)]
+    class Clock:
+        @staticmethod
+        def now(tz):
+            return clock[0]
+    class RolloverProvider(FixtureProvider):
+        def __call__(self, request):
+            result = super().__call__(request)
+            clock[0] = datetime(2027, 1, 1, tzinfo=timezone.utc)
+            return result
+    provider = RolloverProvider()
+    monkeypatch.setattr("terrarium.dashboard.datetime", Clock)
+    monkeypatch.setattr("terrarium.dashboard.FixtureProvider", lambda: provider)
+    app = create_app(tmp_path / "data", tmp_path / "missing")
+    with TestClient(app) as client:
+        headers = {"X-Control-Token": app.state.control.token}
+        run_id = client.post("/api/runs", headers=headers, json={"mode": "fake", "decisions": 2}).json()["run_id"]
+        run = wait_for(client, headers, run_id, "paused")
+        assert provider.calls == 1
+        assert run["summary"]["decisions"] == 1
+        assert "month changed" in run["message"]

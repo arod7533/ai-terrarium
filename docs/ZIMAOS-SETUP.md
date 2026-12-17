@@ -1,5 +1,7 @@
 # Private ZimaOS readiness check
 
+For normal installation and operation through the ZimaOS UI, use the [Terrarium app guide](ZIMAOS-APP.md). The commands below are optional development diagnostics, not the intended everyday interface.
+
 This is an offline setup check, not a live simulation runner. It checks that the container can read the secret file and commit a temporary SQLite database on the intended filesystem. It never contacts OpenRouter, confirms key validity or spends credits. The Compose service has no network and exposes no ports. Image building still downloads public base images and locked dependencies.
 
 ## Prerequisites

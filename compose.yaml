@@ -4,6 +4,9 @@ services:
   readiness:
     build: .
     image: terrarium-private:local
+    entrypoint: ["python", "-m", "terrarium.readiness"]
+    healthcheck:
+      disable: true
     user: "${TERRARIUM_UID:?Set TERRARIUM_UID}:${TERRARIUM_GID:?Set TERRARIUM_GID}"
     network_mode: none
     read_only: true

@@ -1,0 +1,48 @@
+name: terrarium
+services:
+  terrarium:
+    image: TERRARIUM_IMAGE_REFERENCE
+    container_name: terrarium
+    user: "999:1000"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "8787:8080"
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    volumes:
+      - type: bind
+        source: /DATA/AppData/terrarium
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /DATA/.config/terrarium/secrets/openrouter_api_key
+        target: /run/secrets/openrouter_api_key
+        read_only: true
+        bind:
+          create_host_path: false
+
+x-casaos:
+  id: io.github.arod7533.terrarium
+  main: terrarium
+  title:
+    en_US: Terrarium
+  tagline:
+    en_US: Private AI experiment runner
+  description:
+    en_US: Start bounded runs, inspect decisions and preserve history. No inference starts automatically.
+  category: Developer
+  author: arod7533
+  developer: arod7533
+  architectures: [amd64]
+  index: /
+  port_map: "8787"
+  scheme: http
+  icon: https://raw.githubusercontent.com/arod7533/ai-terrarium/main/src/terrarium/web/icon.svg
+  version: "0.1.0-preview"
+  tips:
+    before_install:
+      en_US: Prepare /DATA/AppData/terrarium owned by UID 999 and GID 1000. Keep the existing OpenRouter key file outside the app data. Read the app logs for the separate control-page access token; enter that token only in the Terrarium page.

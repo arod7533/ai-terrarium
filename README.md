@@ -12,6 +12,7 @@ The project is both a personal learning curriculum in applied AI engineering and
 
 - [Architecture diagrams and system explanations](docs/architecture/README.md)
 - [Private ZimaOS offline readiness setup](docs/ZIMAOS-SETUP.md)
+- [Install the ZimaOS app and use browser controls](docs/ZIMAOS-APP.md)
 - [Product and system requirements](docs/REQUIREMENTS.md)
 - [Architecture decision records](docs/adr/README.md)
 - [Open-source architecture review and DBOS pilot](docs/ARCHITECTURE-REVIEW.md)
@@ -26,6 +27,8 @@ Can useful practices and world-specific knowledge survive complete cohort replac
 ## Status
 
 Release 0.1 is in progress: typed world rules, bounded 18-decision scripted/fake-provider CLIs, SQLite persistence, resume and read-only replay are implemented for Room A and Room B. A shared provider loop uses inference reservations, persisted responses and conservative dispatch recovery. The OpenRouter adapter supports separate structured/tool modes and catalog preflight, tested only with mocked HTTP. Live operation and complete spending controls remain unfinished. No live experiments or empirical social results are claimed.
+
+The private control app provides browser-based readiness checks, bounded run/pause/resume controls and history inspection. ZimaOS deployment uses a published image and digest-pinned import file; installation on the target machine and live-model qualification still need verification. Normal operation does not require a terminal or source checkout on ZimaOS.
 
 ### Run the first checkpoint
 

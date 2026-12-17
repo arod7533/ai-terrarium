@@ -16,6 +16,8 @@ Read in this order:
 
 Release 0.1 is in progress. Scripted and fake-provider runs work through the CLI. The shared provider loop and OpenRouter adapter exist, with OpenRouter tested through mocked HTTP only. There is no live-provider CLI, deployed private runner, persistent agent memory, RAG, multi-agent scheduler or narrator yet.
 
+A private FastAPI control app now provides authenticated browser controls for readiness, bounded fake/hosted runs, pause/resume and history inspection. Its tests use mocked hosted HTTP; actual ZimaOS installation and live inference are not claimed. See [the app deployment guide](../ZIMAOS-APP.md). This brings a narrow portion of the planned private UI forward for operator convenience; it does not implement the multi-agent release.
+
 The scripted CLI is a deterministic fixture path that bypasses inference accounting. The fake-provider CLI exercises the shared inference lifecycle with synthetic prices. Hosted adapters use that shared lifecycle through the Python API; tests do not constitute live operational validation.
 
 ## How these docs fit together

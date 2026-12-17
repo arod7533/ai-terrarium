@@ -1,0 +1,72 @@
+name: Test and publish ZimaOS app
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'deploy/**'
+      - 'scripts/render_zimaos.py'
+      - '.github/workflows/container.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: terrarium-container-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install locked dependencies and test
+        run: |
+          python -m pip install uv==0.13.7
+          uv sync --locked
+          uv run pytest -q
+      - name: Build and test actual container without a real key
+        env:
+          SOURCE_REPOSITORY: ${{ github.repository }}
+        run: |
+          IMAGE="ghcr.io/${SOURCE_REPOSITORY,,}:sha-${GITHUB_SHA}"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          docker build --platform linux/amd64 --label "org.opencontainers.image.source=https://github.com/$SOURCE_REPOSITORY" --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE" .
+          mkdir -p "$RUNNER_TEMP/terrarium-data"
+          printf 'ci-fixture-not-a-real-key' > "$RUNNER_TEMP/terrarium-key"
+          chmod 600 "$RUNNER_TEMP/terrarium-key"
+          docker run --rm --network none --read-only --user "$(id -u):$(id -g)" --entrypoint python -v "$RUNNER_TEMP/terrarium-data:/data" -v "$RUNNER_TEMP/terrarium-key:/run/secrets/openrouter_api_key:ro" "$IMAGE" -m terrarium.readiness
+          docker run -d --name terrarium-ci --read-only --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges:true --tmpfs /tmp:rw,nosuid,nodev,size=64m -p 127.0.0.1:8787:8080 -v "$RUNNER_TEMP/terrarium-data:/data" -v "$RUNNER_TEMP/terrarium-key:/run/secrets/openrouter_api_key:ro" "$IMAGE"
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8787/healthz; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:8787/healthz
+          curl --fail --silent http://127.0.0.1:8787/ > /dev/null
+          docker stop terrarium-ci
+          docker rm terrarium-ci
+      - name: Publish versioned image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+          python scripts/render_zimaos.py --image "$DIGEST" --output docker-compose.zimaos.yaml
+          docker compose -f docker-compose.zimaos.yaml config -q
+          printf 'Image: `%s`\n\nDownload the zimaos-app artifact and import docker-compose.zimaos.yaml in ZimaOS.\n' "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zimaos-app
+          path: docker-compose.zimaos.yaml
+          if-no-files-found: error

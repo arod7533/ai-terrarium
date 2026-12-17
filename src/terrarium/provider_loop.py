@@ -11,7 +11,8 @@ def create_provider_run(store, run_id, provider: Provider, month, monthly_cap, r
     InferenceLedger(store).configure(run_id, month, monthly_cap, run_cap,
                                      run_manifest=provider.manifest())
 
-def advance_provider_run(store, run_id, provider: Provider, steps=18, fault=lambda boundary: None):
+def advance_provider_run(store, run_id, provider: Provider, steps=18, fault=lambda boundary: None,
+                         before_decision=lambda: None):
     if type(steps) is not int or steps < 0:
         raise ValueError("steps must be a nonnegative integer")
     config = json.loads(store._run(run_id)["manifest"])
@@ -24,6 +25,7 @@ def advance_provider_run(store, run_id, provider: Provider, steps=18, fault=lamb
         decision = snapshot["cursor"] + 1
         if decision > config["decision_limit"]:
             break
+        before_decision()
         state = snapshot["state"]
         previous = snapshot["previous"]
         context = build_context(state, previous)
