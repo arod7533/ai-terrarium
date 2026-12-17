@@ -1,6 +1,6 @@
 {
   "source": "https://openrouter.ai/api/v1/models/mistralai/mistral-small-3.2-24b-instruct/endpoints",
-  "captured_date": "2026-12-13",
+  "captured_date": "2026-12-16",
   "note": "Selected public endpoint fields; no inference response or credentials.",
   "data": {
     "id": "mistralai/mistral-small-3.2-24b-instruct",
@@ -12,8 +12,29 @@
         "status": 0,
         "context_length": 128000,
         "max_completion_tokens": 16384,
-        "pricing": {"prompt": "0.000000075", "completion": "0.0000002", "discount": 0},
-        "supported_parameters": ["max_tokens", "temperature", "top_p", "stop", "frequency_penalty", "presence_penalty", "repetition_penalty", "top_k", "seed", "min_p", "logit_bias", "structured_outputs", "tools", "tool_choice", "response_format"]
+        "pricing": {
+          "prompt": "0.000000075",
+          "completion": "0.0000002",
+          "discount": 0
+        },
+        "supported_parameters": [
+          "max_tokens",
+          "temperature",
+          "top_p",
+          "stop",
+          "frequency_penalty",
+          "presence_penalty",
+          "repetition_penalty",
+          "top_k",
+          "seed",
+          "min_p",
+          "logit_bias",
+          "structured_outputs",
+          "tools",
+          "tool_choice",
+          "response_format"
+        ],
+        "name": "DeepInfra | mistralai/mistral-small-3.2-24b-instruct-2506"
       }
     ]
   }

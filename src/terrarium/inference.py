@@ -241,3 +241,38 @@ class InferenceLedger:
     def budget_status(self, run_id):
         with self.transaction():
             return self._balances(run_id)
+
+    def revalidate_routing(self, attempt_id, provider):
+        """Operator-only recheck of a known billed routing pause; never dispatch."""
+        original = self.attempt(attempt_id)
+        reason = "Missing or unexpected routing evidence, fallback or request transformation"
+        if original["status"] != "settled" or original["actual"] is None or original["pause_reason"] != reason or not original["received_evidence"]:
+            raise ValueError("Only a settled routing pause with saved evidence can be rechecked")
+        previous_profile = json.loads(self.db.execute("SELECT manifest FROM runs WHERE run_id=?", (original["run_id"],)).fetchone()[0])
+        new_profile = provider.manifest()
+        changed_identity = {"adapter_version", "routing_model_ids", "routing_identity_source"}
+        if previous_profile != new_profile:
+            if (previous_profile.get("adapter_version") != "openrouter-v2"
+                    or new_profile.get("adapter_version") != "openrouter-v3"
+                    or {k: v for k, v in previous_profile.items() if k not in changed_identity}
+                    != {k: v for k, v in new_profile.items() if k not in changed_identity}):
+                raise ValueError("Routing recheck cannot change the original run settings")
+        result = provider.normalize_response(json.loads(original["received_evidence"]))
+        if result.metadata.get("pause_reason"):
+            raise Paused(result.metadata["pause_reason"])
+        previous_response = json.loads(original["response"])
+        if (result.cost_microdollars != original["actual"]
+                or result.provider_request_id != previous_response["provider_request_id"]
+                or result.proposal != previous_response["proposal"]
+                or result.usage != previous_response["usage"]):
+            raise ValueError("Routing recheck cannot change billing, receipt, usage or proposal")
+        response = encode({"proposal": result.proposal, "usage": result.usage,
+                           "provider_request_id": result.provider_request_id, "metadata": result.metadata})
+        with self.transaction():
+            current_profile = json.loads(self.db.execute("SELECT manifest FROM runs WHERE run_id=?", (original["run_id"],)).fetchone()[0])
+            if self.attempt(attempt_id) != original or current_profile != previous_profile:
+                raise ValueError("Attempt or run changed during recheck")
+            self.db.execute("UPDATE inference_attempts SET response=?,pause_reason=NULL WHERE attempt_id=?", (response, attempt_id))
+            self.db.execute("UPDATE runs SET manifest=? WHERE run_id=?", (encode(new_profile), original["run_id"]))
+            self._event(attempt_id, "routing_revalidated", {"source": "explicit_operator_recheck",
+                "previous_response": previous_response, "previous_profile": previous_profile, "new_profile": new_profile})

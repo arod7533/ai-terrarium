@@ -50,6 +50,8 @@ For the provider interface, isolated fixtures and mocked OpenRouter adapter, see
 
 For the independent review findings, regression fixes and measured recovery/query improvements, see [checkpoint 6](docs/checkpoints/006-review-hardening.md).
 
+For the first live-response identity mismatch and no-rebilling recovery, see [checkpoint 7](docs/checkpoints/007-live-routing-identities.md). A received paid response has been observed; the complete live smoke remains pending.
+
 ## Principles
 
 - Give agents capabilities, not prescribed social outcomes.

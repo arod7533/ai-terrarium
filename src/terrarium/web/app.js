@@ -30,7 +30,7 @@ async function refresh() {
 async function inspect(id) {
   selected = id;
   const run = await api(`/api/runs/${id}`);
-  const version = JSON.stringify([id, run.status, run.message, run.summary]);
+  const version = JSON.stringify([id, run.status, run.message, run.summary, run.attempts]);
   if (version === inspectionVersion) return;
   inspectionVersion = version;
   $("inspector").hidden = false;
@@ -38,6 +38,8 @@ async function inspect(id) {
   $("summary").textContent = JSON.stringify(run.summary || {message: "No world decisions yet"}, null, 2);
   $("pause").disabled = !["running", "queued"].includes(run.status);
   $("resume").disabled = !["paused", "interrupted", "failed"].includes(run.status);
+  $("revalidate").hidden = !run.can_revalidate;
+  $("attempts").textContent = JSON.stringify(run.attempts, null, 2);
   $("events").replaceChildren();
   for (const record of run.decisions) {
     const details = document.createElement("details");
@@ -79,6 +81,10 @@ $("resume").addEventListener("click", async () => {
     if (run.spec.mode === "openrouter" && !confirm(`Resume this paid run under its original $${run.spec.run_cap_microdollars / 1e6} total allowance?`)) return;
     await api(`/api/runs/${selected}/resume`, {}); message("Resume requested."); await refresh();
   } catch (error) { message(error.message); }
+});
+$("revalidate").addEventListener("click", async () => {
+  try { message((await api(`/api/runs/${selected}/revalidate`, {})).message); await refresh(); }
+  catch (error) { message(error.message); }
 });
 if (token) refresh().catch(error => message(error.message));
 setInterval(() => { if (token && !$("controls").hidden) refresh().catch(error => message(error.message)); }, 2000);

@@ -13,6 +13,7 @@ import httpx
 from openai import APIStatusError, OpenAI
 
 from terrarium.providers.base import ProviderResult, ReceivedResponse
+from terrarium.providers.identities import routing_identities
 
 
 class PreflightError(ValueError):
@@ -58,7 +59,8 @@ ACTION_RESPONSE = {"type": "object", "properties": {"action": {"anyOf": [MOVE, W
 class OpenRouterProvider:
     @classmethod
     def preflight(cls, client, *, model, endpoint, mode, prompt_ceiling, completion_ceiling,
-                  request_ceiling="0", max_output_tokens=128, decision_limit=18, pinned_manifest=None):
+                  request_ceiling="0", max_output_tokens=128, decision_limit=18, pinned_manifest=None,
+                  allow_identity_upgrade=False):
         """Discover one exact endpoint, reject unknown fees and pin an immutable rate card.
 
         Price ceilings are USD per token, except request_ceiling (USD per request).
@@ -89,6 +91,10 @@ class OpenRouterProvider:
         if entry.get("model_id") != model or not entry.get("provider_name"):
             raise PreflightError("Endpoint identity is not verifiable")
         try:
+            routing_models, identity_source = routing_identities(model, endpoint, entry)
+        except ValueError as error:
+            raise PreflightError(str(error)) from None
+        try:
             prices = dict(entry["pricing"])
             # An omitted request field advertises no separate fee; explicit null is unknown.
             prices.setdefault("request", "0")
@@ -113,7 +119,8 @@ class OpenRouterProvider:
             "initial_state": {"location": "room_a"}, "decision_limit": decision_limit,
             "max_output_tokens": max_output_tokens, "context_length": context_length,
             "prices_usd": {key: str(decimal(prices[key])) for key in ceilings},
-            "checked_at": datetime.now(timezone.utc).isoformat(), "adapter_version": "openrouter-v2",
+            "checked_at": datetime.now(timezone.utc).isoformat(), "adapter_version": "openrouter-v3",
+            "routing_model_ids": routing_models, "routing_identity_source": identity_source,
             "reasoning_control": "reasoning" in entry["supported_parameters"],
             "request_fee_policy": "omitted-means-no-advertised-fee",
         }
@@ -122,6 +129,13 @@ class OpenRouterProvider:
             # Requalify current rates without changing the identity of a saved run.
             current = {k: v for k, v in provider._profile.items() if k != "checked_at"}
             pinned = {k: v for k, v in pinned_manifest.items() if k != "checked_at"}
+            if allow_identity_upgrade and pinned.get("adapter_version") == "openrouter-v2":
+                compatible = {k: v for k, v in current.items() if k not in ("routing_model_ids", "routing_identity_source")}
+                compatible["adapter_version"] = "openrouter-v2"
+                if compatible != pinned:
+                    raise PreflightError("Identity upgrade cannot change model, route, prices or operational limits")
+                provider._profile["checked_at"] = pinned_manifest["checked_at"]
+                return provider
             if current != pinned:
                 raise PreflightError("Current endpoint differs from the saved profile")
             provider._profile = deepcopy(pinned_manifest)
@@ -286,11 +300,14 @@ class OpenRouterProvider:
         available = available if isinstance(available, list) else []
         selected = [item for item in available if isinstance(item, dict) and item.get("selected") is True]
         metadata["routing"] = {key: routing.get(key) for key in ("requested", "strategy", "attempt", "is_byok")}
+        metadata["routing_model_ids"] = self._profile["routing_model_ids"]
+        metadata["routing_identity_source"] = self._profile["routing_identity_source"]
+        metadata["selected_model"] = selected[0].get("model") if len(selected) == 1 else None
         if (routing.get("requested") != self._profile["model"] or routing.get("strategy") != "direct"
                 or type(routing.get("attempt")) is not int or routing["attempt"] != 1
                 or routing.get("is_byok") is not False or routing.get("pipeline") or len(selected) != 1
                 or selected[0].get("provider") != self._profile["provider_name"]
-                or selected[0].get("model") != self._profile["model"]):
+                or selected[0].get("model") not in self._profile["routing_model_ids"]):
             metadata["pause_reason"] = "Missing or unexpected routing evidence, fallback or request transformation"
         choices = response.get("choices")
         choices = choices if isinstance(choices, list) else []

@@ -1,0 +1,14 @@
+{
+  "provenance": "Routing and cost fields shared by the operator from the first live smoke. No API key, generation ID or model content was supplied.",
+  "model": "mistralai/mistral-small-3.2-24b-instruct",
+  "provider": "DeepInfra",
+  "cost_microdollars": 9,
+  "routing": {
+    "attempt": 1,
+    "endpoints": {"available": [{"model": "mistralai/mistral-small-3.2-24b-instruct-2506", "provider": "DeepInfra", "selected": true}]},
+    "is_byok": false,
+    "pipeline": [],
+    "requested": "mistralai/mistral-small-3.2-24b-instruct",
+    "strategy": "direct"
+  }
+}

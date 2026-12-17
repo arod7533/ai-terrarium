@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from terrarium.fixtures import FixtureProvider
-from terrarium.inference import Paused
+from terrarium.inference import InferenceLedger, Paused
 from terrarium.persistence import Store, encode
 from terrarium.provider_loop import advance_provider_run, create_provider_run
 from terrarium.providers.openrouter import OpenRouterProvider, PreflightError, client_for
@@ -114,8 +114,49 @@ class Controller:
             world = store.connection.execute("SELECT manifest FROM runs WHERE run_id=?", (run_id,)).fetchone()
             records = store.replay(run_id) if world else []
             summary = summarize(records, json.loads(world[0]), store.inference_summary(run_id)) if world else None
+            attempts = []
+            if world:
+                for row in store.connection.execute("SELECT attempt_id,decision_id,status,reserve,actual,pause_reason,received_evidence FROM inference_attempts WHERE run_id=? ORDER BY decision_id", (run_id,)):
+                    received = json.loads(row["received_evidence"] or "{}")
+                    attempts.append({key: row[key] for key in ("attempt_id", "decision_id", "status", "reserve", "actual", "pause_reason")}
+                                    | {"model": received.get("model"), "provider": received.get("provider"),
+                                       "routing_evidence": received.get("openrouter_metadata")})
             return {"run_id": run_id, "status": job["status"], "message": job["message"],
-                    "spec": json.loads(job["spec"]), "summary": summary, "decisions": records}
+                    "spec": json.loads(job["spec"]), "summary": summary, "decisions": records, "attempts": attempts,
+                    "can_revalidate": any(row["status"] == "settled" and row["pause_reason"] == "Missing or unexpected routing evidence, fallback or request transformation" for row in attempts)}
+
+    def revalidate(self, run_id):
+        if not self.busy.acquire(blocking=False):
+            raise HTTPException(409, "Wait for the active run before rechecking evidence")
+        client = None
+        try:
+            job = self.detail(run_id)
+            if job["status"] not in ("paused", "interrupted", "failed") or not job["can_revalidate"]:
+                raise HTTPException(409, "No settled routing pause is available for recheck")
+            spec = RunSpec.model_validate(job["spec"])
+            client = client_for(read_api_key(self.secret_file))
+            with Store(self.database) as store:
+                provider = OpenRouterProvider.preflight(client, model=spec.model, endpoint=spec.endpoint,
+                    mode=spec.response_mode, prompt_ceiling=str(spec.prompt_ceiling_per_million / 1_000_000),
+                    completion_ceiling=str(spec.completion_ceiling_per_million / 1_000_000),
+                    max_output_tokens=spec.max_output_tokens, decision_limit=spec.decisions,
+                    pinned_manifest=json.loads(store._run(run_id)["manifest"]), allow_identity_upgrade=True)
+                candidate = next(row for row in job["attempts"] if row["pause_reason"] == "Missing or unexpected routing evidence, fallback or request transformation")
+                InferenceLedger(store).revalidate_routing(candidate["attempt_id"], provider)
+            self.update(run_id, "paused", "Saved response verified without a model call. Resume explicitly to continue.")
+            return {"message": "Saved response verified; billing preserved. No model request was sent."}
+        except HTTPException:
+            raise
+        except (ValueError, Paused, ReadinessError) as error:
+            raise HTTPException(409, str(error)) from None
+        except Exception as error:
+            raise HTTPException(502, f"Recheck stopped ({type(error).__name__}); saved evidence and billing are unchanged.") from None
+        finally:
+            try:
+                if client:
+                    client.close()
+            finally:
+                self.busy.release()
 
     def launch(self, spec, run_id=None):
         if not self.busy.acquire(blocking=False):
@@ -259,6 +300,10 @@ def create_app(data_dir="/data", secret_file="/run/secrets/openrouter_api_key"):
     @app.post("/api/runs/{run_id}/resume", status_code=202, dependencies=[Depends(authenticated)])
     def resume(run_id: str):
         return app.state.control.launch(None, run_id)
+
+    @app.post("/api/runs/{run_id}/revalidate", dependencies=[Depends(authenticated)])
+    def revalidate(run_id: str):
+        return app.state.control.revalidate(run_id)
 
     return app
 
