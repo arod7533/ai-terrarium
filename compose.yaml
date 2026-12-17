@@ -1,0 +1,22 @@
+name: terrarium
+
+services:
+  readiness:
+    build: .
+    image: terrarium-private:local
+    user: "${TERRARIUM_UID:?Set TERRARIUM_UID}:${TERRARIUM_GID:?Set TERRARIUM_GID}"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    volumes:
+      - "${TERRARIUM_DATA_DIR:-./data}:/data"
+    secrets:
+      - openrouter_api_key
+
+secrets:
+  openrouter_api_key:
+    file: "${TERRARIUM_SECRET_FILE:?Set TERRARIUM_SECRET_FILE to the host secret file}"
