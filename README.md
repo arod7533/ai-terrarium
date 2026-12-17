@@ -26,9 +26,9 @@ Can useful practices and world-specific knowledge survive complete cohort replac
 
 ## Status
 
-Release 0.1 is in progress: typed world rules, bounded 18-decision scripted/fake-provider CLIs, SQLite persistence, resume and read-only replay are implemented for Room A and Room B. A shared provider loop uses inference reservations, persisted responses and conservative dispatch recovery. A three-decision structured-output smoke completed on the private ZimaOS runner through OpenRouter/DeepInfra: three moves, three recorded dispatches and 29 microdollars in ledger cost. The first six-decision native-tool run produced three moves and three invalid outputs. Required-tool mode and remaining release checks still need live qualification. No empirical social results are claimed.
+**0.1 is complete:** one agent, two rooms, typed move/wait actions, deterministic world rules, SQLite persistence, bounded inference accounting and zero-inference replay. The private ZimaOS app supports explicit run/pause/resume and history inspection. Structured-output and required native-tool live smokes each completed three valid moves; the operator confirmed live history survived restart.
 
-The private control app provides browser-based readiness checks, bounded run/pause/resume controls and history inspection. The operator verified ZimaOS installation, secret/storage readiness, an offline run surviving restart and the first short live structured-output run. Deployment uses a published image and digest-pinned import file. The temporary server checkout was removed; normal operation does not require a terminal or source checkout on ZimaOS.
+See the [0.1 release evidence and reproducible replay](docs/releases/0.1/README.md) for acceptance checks, observed costs, failures and limitations. These short compatibility checks establish a working foundation, not model reliability or social results. The temporary server checkout was removed; normal operation uses the ZimaOS app. Next is the scoped 0.2 design, with an evaluation baseline before larger experiments.
 
 ### Run the first checkpoint
 
@@ -50,7 +50,7 @@ For the provider interface, isolated fixtures and mocked OpenRouter adapter, see
 
 For the independent review findings, regression fixes and measured recovery/query improvements, see [checkpoint 6](docs/checkpoints/006-review-hardening.md).
 
-For the first live-response identity mismatch, recovery and completed three-decision smoke, see [checkpoint 7](docs/checkpoints/007-live-routing-identities.md). This is a small compatibility check, not a reliability ranking or completion of every 0.1 release gate.
+For the first live-response identity mismatch, recovery and completed three-decision smoke, see [checkpoint 7](docs/checkpoints/007-live-routing-identities.md). This records a small compatibility check, not a reliability ranking; the release closeout collects the remaining evidence.
 
 For the native request-contract mismatch and its correction, see [checkpoint 8](docs/checkpoints/008-native-tool-contract.md).
 

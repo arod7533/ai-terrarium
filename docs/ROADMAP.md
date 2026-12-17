@@ -4,7 +4,7 @@ Each phase is a release gate, not a promise about delivery dates. Implement only
 
 | Release | Build | Learn | Exit criterion |
 |---|---|---|---|
-| 0.1 | One-agent CLI, deterministic reducer, typed outputs/tools, scripted/OpenRouter adapter, minimal SQLite ledger and structured JSON logs | Model APIs, Pydantic, atomic effects, safe budget reservation | 18-decision scripted run and bounded live smoke; validated outputs, zero-inference replay, restart and cost tests |
+| 0.1 (complete) | One-agent CLI, deterministic reducer, typed outputs/tools, scripted/OpenRouter adapter, minimal SQLite ledger and structured JSON logs | Model APIs, Pydantic, atomic effects, safe budget reservation | 18-decision scripted run and bounded live smoke; validated outputs, zero-inference replay, restart and cost tests |
 | 0.2 | Three agents, rooms/objects, explicit scheduler, FastAPI local feed; optional gated DBOS + SQLite comparison | Multi-agent orchestration, workflow recovery vs. domain replay | 18-turn smoke and 120-turn run; [DBOS pilot](adr/009-durable-execution.md) decides whether it replaces explicit recovery before unattended operation |
 | 0.2.1 | Small read-only LangGraph observer over a 0.2 replay | Graph state, structured findings, evidence validation, human review and evals | One reproducible report, offline eval fixture, and measured cost/latency; no effect on the simulation |
 | 0.3 | Private notebook and controlled comparisons | Context engineering, memory, basic evals | Replicated memory comparison with evidence and costs |
@@ -21,6 +21,8 @@ Each phase is a release gate, not a promise about delivery dates. Implement only
 
 The [research protocol](research/RESEARCH-QUESTIONS.md) follows the first executable demo rather than delaying it. Refer to [component reuse](research/COMPONENT-REUSE.md) before adding dependencies and preserve the four [learning, portfolio, research and cost gates](research/DIFFERENTIATION.md). No optional DBOS, RAG, MCP, economy or extra UI service is required to start 0.1.
 
+0.1 closed on December 16, 2026; see the [release evidence](releases/0.1/README.md). The private ZimaOS control app was brought forward at the operator’s request. This changes deployment scope, not the single-agent simulation boundary.
+
 ## Each release must stand on its own
 
 Pick **one thing worth watching and one engineering claim worth proving** before writing code. Each release leaves behind a self-contained, inspectable artifact: a replay or test fixture, the command to reproduce it, one deliberate failure, what we measured, and what the outcome does not establish. A short terminal demo and plain JSON are legitimate deliverables; a dashboard or a long civilization run is never required just to make an early milestone shareable. A null result is still an interesting release if the question and test are clear.
@@ -35,7 +37,7 @@ Pick **one thing worth watching and one engineering claim worth proving** before
 | 0.5 | Can an outsider understand the history and independently verify the narrator's claims? | Static public chronicle that takes a reader from a claim to the supporting events without access to ZimaOS. |
 | Later | Choose one question before opening the phase, such as whether keyword or semantic search recovers the right artifact, or whether residents follow an unassigned storage rule when space is scarce. | One scoped comparison or demonstration with controls and evidence. Don't start a phase just to install a tool. |
 
-Use the scripted adapter for proof and replay at no inference cost. Measure an 18-turn live smoke before funding longer comparisons, and favor a few matched runs over a single long run. The first live batch can be scoped within a proposed $5 allowance under the existing $20 monthly plan; this is a planning recommendation, not permission to spend. Stop a phase when its demo and teach-back are useful, even if the next feature is tempting.
+Use the scripted adapter for proof and replay at no inference cost. The 0.1 minimum gate uses an 18-decision scripted run and short bounded live compatibility smokes. Measure an 18-turn live smoke before funding longer comparisons, and favor a few matched runs over a single long run. The first live batch can be scoped within a proposed $5 allowance under the existing $20 monthly plan; this is a planning recommendation, not permission to spend. Stop a phase when its demo and teach-back are useful, even if the next feature is tempting.
 
 ## Engineering workflow
 
@@ -89,7 +91,7 @@ terrarium/
 
 ## Suggested first coding session
 
-After architecture approval, begin with Python/uv/pytest, move/wait, and the scripted 18-turn single-agent loop. Add minimal local persistence and spending controls before live calls; try structured output and native tool calls separately. Develop keyless, then use the approved private ZimaOS runner with the [OpenRouter model-selection smoke](MODEL-STRATEGY.md) if approval/access are in place. Keep the first demo scripted and independent of hosting. The [architecture review](ARCHITECTURE-REVIEW.md) separates required dependencies from optional tooling, with one tool per job. Do not implement the dashboard, deploy to ZimaOS, add a workflow/UI service, or introduce RAG, MCP or economy in 0.1.
+After architecture approval, begin with Python/uv/pytest, move/wait, and the scripted 18-turn single-agent loop. Add minimal local persistence and spending controls before live calls; try structured output and native tool calls separately. Develop keyless, then use the approved private ZimaOS runner with the [OpenRouter model-selection smoke](MODEL-STRATEGY.md) if approval/access are in place. Keep the first demo scripted and independent of hosting. The [architecture review](ARCHITECTURE-REVIEW.md) separates required dependencies from optional tooling, with one tool per job. The operator subsequently authorized a private dashboard and ZimaOS deployment during 0.1; those are delivered. RAG, MCP, economy and additional orchestration services remain outside this release.
 
 ## 0.2.1 portfolio and learning checkpoint
 
