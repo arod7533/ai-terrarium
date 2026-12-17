@@ -40,6 +40,7 @@ async function inspect(id) {
   $("resume").disabled = !["paused", "interrupted", "failed"].includes(run.status);
   $("revalidate").hidden = !run.can_revalidate;
   $("attempts").textContent = JSON.stringify(run.attempts, null, 2);
+  $("diagnostics").textContent = JSON.stringify(run.diagnostics, null, 2);
   $("events").replaceChildren();
   for (const record of run.decisions) {
     const details = document.createElement("details");

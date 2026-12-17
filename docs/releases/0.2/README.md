@@ -65,3 +65,8 @@ The inspector's metrics use **committed decisions** as their denominator, count 
 The Inhabotants remains a potential low-maintenance public outlet for real results, not an objective in inhabitants' prompts. No public site, social accounts, posting automation, monetization or paid disruptions are implemented in 0.2. Observer assessment belongs to 0.2.1. If histories are uneventful, preserve that result rather than invent a storyline.
 
 Known limits: no private notebooks, retrieval, generations, finite resources or autonomous reconciliation of uncertain billing. SQLite is a local single-writer ledger; these process-crash tests do not prove NAS power-loss, backup restoration or unattended operation. The Starlette/httpx TestClient deprecation warning remains nonblocking.
+
+
+## Follow-up native contract candidate
+
+The initial live shared-world run failed contract qualification: six valid waits and nine malformed outputs in 15 decisions. [Checkpoint 10](../../checkpoints/010-shared-native-contract.md) records the evidence, explicit native argument guidance under a new profile version, direct read-only inspection and pending fresh live test. Version `0.2.0rc2` is the follow-up candidate; the original rc1 image above is retained as historical deployment evidence, not the recommended next qualification image.

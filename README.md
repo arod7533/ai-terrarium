@@ -13,6 +13,7 @@ The project is both a personal learning curriculum in applied AI engineering and
 - [Architecture diagrams and system explanations](docs/architecture/README.md)
 - [Private ZimaOS offline readiness setup](docs/ZIMAOS-SETUP.md)
 - [Install the ZimaOS app and use browser controls](docs/ZIMAOS-APP.md)
+- [Direct read-only inspection of ZimaOS results](docs/ZIMAOS-INSPECTION.md)
 - [Product and system requirements](docs/REQUIREMENTS.md)
 - [Architecture decision records](docs/adr/README.md)
 - [Open-source architecture review and DBOS pilot](docs/ARCHITECTURE-REVIEW.md)

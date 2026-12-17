@@ -19,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from terrarium.fixtures import FixtureProvider, SharedFixtureProvider
+from terrarium.diagnostics import diagnose
 from terrarium.inference import InferenceLedger, Paused
 from terrarium.persistence import Store, encode
 from terrarium.provider_loop import advance_provider_run, create_provider_run
@@ -127,6 +128,7 @@ class Controller:
                                        "routing_evidence": received.get("openrouter_metadata")})
             return {"run_id": run_id, "status": job["status"], "message": job["message"],
                     "spec": json.loads(job["spec"]), "summary": summary, "decisions": records, "attempts": attempts,
+                    "diagnostics": diagnose(records, json.loads(job["spec"]).get("max_output_tokens")),
                     "can_revalidate": any(row["status"] == "settled" and row["pause_reason"] == "Missing or unexpected routing evidence, fallback or request transformation" for row in attempts)}
 
     def revalidate(self, run_id):

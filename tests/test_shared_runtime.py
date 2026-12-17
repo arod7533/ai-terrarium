@@ -189,7 +189,7 @@ def test_shared_sdk_wire_contract_and_durable_world(tmp_path, mode):
         else:
             assert len(request["response_format"]["json_schema"]["schema"]["properties"]["action"]["anyOf"]) == 8
         assert json.loads(request["messages"][1]["content"])["observation"]["agent_id"] == "agent_1"
-        assert provider.manifest()["adapter_version"] == "openrouter-shared-v1-" + mode
+        assert provider.manifest()["adapter_version"] == ("openrouter-shared-v2-tools" if mode == "tools" else "openrouter-shared-v1-structured")
 
 
 def test_shared_budget_pause_does_not_consume_next_agents_turn(tmp_path):

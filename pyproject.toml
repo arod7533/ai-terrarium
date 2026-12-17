@@ -1,6 +1,6 @@
 [project]
 name = "terrarium"
-version = "0.2.0rc1"
+version = "0.2.0rc2"
 description = "An experimental AI society simulator"
 requires-python = ">=3.12"
 dependencies = ["pydantic>=2,<3", "openai>=2,<3", "httpx>=0.28,<1", "fastapi>=0.115,<1", "uvicorn>=0.30,<1"]

@@ -1,0 +1,36 @@
+{
+  "source": "Observed decision 4 from live run 2246e796; public output/usage excerpt only.",
+  "note": "Tests combine this observed failure with synthetic identity and transport envelopes; no claim of live success.",
+  "output": {
+    "content": null,
+    "refusal": null,
+    "tool_calls": [
+      {
+        "function": {
+          "arguments": "\n\n{\n  \"observation\": {\n    \"agent_id\": \"agent_1\",\n    \"location\": \"room_a\",\n    \"exits\": [\"room_b\"],\n    \"residents\": [\"agent_1\", \"agent_2\", \"agent_3\"],\n    \"objects\": [\n      {\n        \"id\": \"object_1\",\n        \"room\": \"room_a\",\n        \"holder\": null\n      },\n      {\n        \"id\": \"object_2\",\n        \"room\": \"room_a\",\n        \"holder\": null\n      },\n      {\n        \"id\": \"object_3\",\n        \"room\": \"room_a\",\n        \"holder\": null\n      },\n      {\n        \"id\": \"object_4\",\n        \"room\": \"room_a\",\n        \"holder\": null\n      },\n      {\n        \"id\": \"object_5\",\n        \"room\": \"room_a\",\n        \"holder\": null\n      },\n      {\n        \"id\": \"object_6\",\n        \"room\": \"room_a\",\n        \"holder\": null\n      }\n    ]\n  },\n  \"previous_result\": {\n    \"status\": \"waited\",\n    \"reason\": null,\n    \"text\": null\n ",
+          "name": "wait"
+        },
+        "id": "vhJEAX6ge",
+        "type": "function"
+      }
+    ]
+  },
+  "finish_reason": "tool_calls",
+  "usage": {
+    "completion_tokens": 256,
+    "completion_tokens_details": {
+      "audio_tokens": 0,
+      "image_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "cost": 0.000134225,
+    "prompt_tokens": 1107,
+    "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cache_write_tokens": 0,
+      "cached_tokens": 0,
+      "video_tokens": 0
+    },
+    "total_tokens": 1363
+  }
+}
