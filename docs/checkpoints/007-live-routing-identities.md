@@ -39,3 +39,24 @@ This is a narrow upgrade for settled routing-only pauses. Old v2 hosted runs pau
 Offline tests combine the operator's exact routing fields with clearly synthetic output/usage. They prove accepted reviewed identity, rejection of other revisions/providers/fallbacks, refusal of silent profile upgrade, immutable billing/proposal, durable audit history, protected UI diagnostics and recheck with an HTTP transport that fails any POST. Existing persistence, crash recovery and spending tests still apply. No additional live inference is used to test this fix.
 
 Interview explanation: “A gateway's canonical model ID and a backend's native serving name can differ. We pin a reviewed mapping rather than trusting a response to define its own identity. Recovery revalidates existing evidence without rebilling, while keeping policy changes explicit and preserving the original receipt and charge.”
+
+## Completed live structured-output smoke
+
+After installing commit `106730f` (image digest `sha256:62ccdb7f37eb2d0f5d29c46ac480304042ea6648ba81554b52df8d7b7c965218`), the operator rechecked the saved response in the UI and explicitly resumed the same run. The operator's final Run inspector screenshot showed:
+
+| Metric | Observed result |
+|---|---|
+| Run prefix | `028e87c1` |
+| Mode | Live OpenRouter, structured JSON, Mistral Small 3.2 through DeepInfra FP8 |
+| Original allowance | $0.10 |
+| Status | Completed |
+| Committed decisions | 3 |
+| Outcomes | 3 moved: Room B → Room A → Room B, from initial Room A |
+| Attempts / dispatch markers | 3 / 3 |
+| Ledger cost | 29 microdollars ($0.000029), including the original 9-microdollar response |
+| Unresolved attempts / reserved funds | 0 / 0 |
+| Accounting paused | False |
+
+The post-recheck screenshot showed one recorded dispatch and the same 9-microdollar charge before resume. The final screenshot showed three dispatches for three decisions, consistent with reusing the saved first response and sending two additional requests. This is operator-reported UI evidence, not an independently downloaded database or provider-invoice audit. Costs are conservatively rounded to integer microdollars; exact token usage and per-decision latency were not supplied in these screenshots.
+
+The run establishes a bounded end-to-end structured-output path, applied legal moves, preserved billing across the pause and successful recovery of the saved response. It does not establish long-run reliability, cooperation, useful memory, native-tool compatibility on the live route, exact serving weights/endpoint identity or completion of every 0.1 gate. Waiting and invalid actions are covered by scripted tests, not by this all-move live sample. Live-history replay/restart inspection and a separately bounded native-tool contract smoke remain follow-up evidence to collect.

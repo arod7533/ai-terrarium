@@ -34,7 +34,13 @@
           "tool_choice",
           "response_format"
         ],
-        "name": "DeepInfra | mistralai/mistral-small-3.2-24b-instruct-2506"
+        "name": "DeepInfra | mistralai/mistral-small-3.2-24b-instruct-2506",
+        "supports_tool_choice": {
+          "none": false,
+          "auto": true,
+          "required": true,
+          "function": true
+        }
       }
     ]
   }

@@ -26,9 +26,9 @@ Can useful practices and world-specific knowledge survive complete cohort replac
 
 ## Status
 
-Release 0.1 is in progress: typed world rules, bounded 18-decision scripted/fake-provider CLIs, SQLite persistence, resume and read-only replay are implemented for Room A and Room B. A shared provider loop uses inference reservations, persisted responses and conservative dispatch recovery. The OpenRouter adapter supports separate structured/tool modes and catalog preflight, tested only with mocked HTTP. Live operation and complete spending controls remain unfinished. No live experiments or empirical social results are claimed.
+Release 0.1 is in progress: typed world rules, bounded 18-decision scripted/fake-provider CLIs, SQLite persistence, resume and read-only replay are implemented for Room A and Room B. A shared provider loop uses inference reservations, persisted responses and conservative dispatch recovery. A three-decision structured-output smoke completed on the private ZimaOS runner through OpenRouter/DeepInfra: three moves, three recorded dispatches and 29 microdollars in ledger cost. The first six-decision native-tool run produced three moves and three invalid outputs. Required-tool mode and remaining release checks still need live qualification. No empirical social results are claimed.
 
-The private control app provides browser-based readiness checks, bounded run/pause/resume controls and history inspection. ZimaOS deployment uses a published image and digest-pinned import file; installation on the target machine and live-model qualification still need verification. Normal operation does not require a terminal or source checkout on ZimaOS.
+The private control app provides browser-based readiness checks, bounded run/pause/resume controls and history inspection. The operator verified ZimaOS installation, secret/storage readiness, an offline run surviving restart and the first short live structured-output run. Deployment uses a published image and digest-pinned import file. The temporary server checkout was removed; normal operation does not require a terminal or source checkout on ZimaOS.
 
 ### Run the first checkpoint
 
@@ -50,7 +50,9 @@ For the provider interface, isolated fixtures and mocked OpenRouter adapter, see
 
 For the independent review findings, regression fixes and measured recovery/query improvements, see [checkpoint 6](docs/checkpoints/006-review-hardening.md).
 
-For the first live-response identity mismatch and no-rebilling recovery, see [checkpoint 7](docs/checkpoints/007-live-routing-identities.md). A received paid response has been observed; the complete live smoke remains pending.
+For the first live-response identity mismatch, recovery and completed three-decision smoke, see [checkpoint 7](docs/checkpoints/007-live-routing-identities.md). This is a small compatibility check, not a reliability ranking or completion of every 0.1 release gate.
+
+For the native request-contract mismatch and its correction, see [checkpoint 8](docs/checkpoints/008-native-tool-contract.md).
 
 ## Principles
 

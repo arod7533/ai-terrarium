@@ -19,6 +19,7 @@ CATALOG = {"data": {"id": MODEL, "endpoints": [{
     "tag": "example/fp16", "provider_name": "Example", "model_id": MODEL,
     "status": 0, "context_length": 4096, "max_completion_tokens": 1024,
     "supported_parameters": ["max_tokens", "reasoning", "response_format", "structured_outputs", "tools", "tool_choice"],
+    "supports_tool_choice": {"auto": True, "required": True},
     "pricing": {"prompt": "0.000001", "completion": "0.000002", "request": "0", "image": "0"},
 }]}}
 
@@ -91,6 +92,9 @@ def test_native_tools_mode_is_separate(tmp_path):
         assert record["result"]["status"] == "moved"
         assert record["provider_metadata"]["tool_call_id"] == "call-1"
         request = json.loads(calls[-1].content)
+        assert request["tool_choice"] == "required"
+        assert "Call exactly one provided tool" in request["messages"][0]["content"]
+        assert "parallel_tool_calls" not in request
         assert "response_format" not in request
         assert {tool["function"]["name"] for tool in request["tools"]} == {"move", "wait"}
 
@@ -415,3 +419,42 @@ def test_nested_response_evidence_excludes_unknown_tool_and_usage_fields(tmp_pat
         assert "hidden token annotation" not in received
         assert record["usage"]["completion_tokens_details"]["reasoning_tokens"] == 4
         assert record["result"]["status"] == "waited"
+
+
+@pytest.mark.parametrize("support", [None, {}, {"auto": True}, {"required": False}])
+def test_native_tools_require_explicit_required_support(support):
+    catalog = deepcopy(CATALOG)
+    catalog["data"]["endpoints"][0]["supports_tool_choice"] = support
+    with pytest.raises(PreflightError, match="required support"):
+        adapter(mode="tools", catalog=catalog)
+
+
+def test_native_wait_and_plain_text_are_distinct_billed_outcomes(tmp_path):
+    response = completion(None)
+    response["choices"][0]["finish_reason"] = "tool_calls"
+    response["choices"][0]["message"]["tool_calls"] = [{"id": "wait-1", "type": "function",
+        "function": {"name": "wait", "arguments": "{}"}}]
+    provider, calls = adapter(mode="tools", reply=response)
+    with run_one(tmp_path, provider) as store:
+        first = advance_provider_run(store, "demo", provider, steps=1)[0]
+        assert first["result"]["status"] == "waited"
+        response["choices"][0] = completion('```json\n{\n  "action": "wait"\n}\n```')["choices"][0]
+        second = advance_provider_run(store, "demo", provider, steps=1)[-1]
+        assert second["result"]["status"] == "invalid_output"
+        assert second["proposal"] is None
+        assert first["state_before"] == first["state_after"] == second["state_after"]
+        assert [r["inference_cost_microdollars"] for r in store.replay("demo")] == [41, 41]
+        assert len([c for c in calls if c.method == "POST"]) == 2
+
+
+def test_parallel_tools_disabled_only_when_advertised_and_old_profile_rejected():
+    catalog = deepcopy(CATALOG)
+    catalog["data"]["endpoints"][0]["supported_parameters"].append("parallel_tool_calls")
+    provider, _ = adapter(mode="tools", catalog=catalog)
+    assert provider.build_request(build_context(WorldState(), None), 1)["parallel_tool_calls"] is False
+    old = provider.manifest()
+    old["adapter_version"] = "openrouter-v3"
+    old.pop("tool_choice")
+    old.pop("parallel_tool_control")
+    with pytest.raises(PreflightError, match="saved profile"):
+        adapter(mode="tools", catalog=catalog, pinned=old)
