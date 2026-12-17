@@ -41,6 +41,14 @@ PYTHONPATH=src uv run python -m terrarium run --db /tmp/terrarium-02.sqlite --ru
 
 `--steps` means new decisions in this invocation. Completed resume does nothing. A duplicate creation fails rather than replacing history. Both original and shared fixture CLIs are separate from real model execution.
 
+## Published candidate
+
+Source commit: `e4a083718b3168f233ed3be24ac7c2dd1331e35d`. GitHub workflow [50077802223](https://github.com/arod7533/ai-terrarium/actions/runs/50077802223) passed all 153 tests, actual Linux container build, offline readiness, shared-world run/replay equality and HTTP startup checks. No real key or paid inference was used in CI.
+
+```text
+ghcr.io/arod7533/ai-terrarium@sha256:8cdda6d2bada3477f03af3d4972acee6113afc84410846f862ac50ddb3d08cb1
+```
+
 ## Target and live qualification
 
 Install the candidate digest through the existing ZimaOS app settings, preserving data/key mounts and ports. Do not restore a source checkout or build tools on the server. Startup never begins a run. Keep the original mounted key and provider key limit.
