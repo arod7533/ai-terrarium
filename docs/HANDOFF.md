@@ -1,0 +1,69 @@
+# Terrarium handoff — December 18, 2026
+
+## Read first
+
+Read this file, `docs/ROADMAP.md`, `docs/releases/0.2/README.md` and `docs/ZIMAOS-INSPECTION.md`. Verify `git status`, recent commits and target run status before changing anything. Do not rely on chat history or assume that a candidate image has been installed. The latest image digest will be recorded in the release guide after publication.
+
+## Current objective and boundary
+
+0.1 is closed. 0.2's implementation and supervised live 18/120-decision checks are complete; final closeout remains pending target verification of the compact inspector and review of release criteria. Do not claim unattended readiness or that all model tools have live coverage. The optional DBOS target comparison (ADR 009) is not performed; it remains a gate before unattended multi-generation operation. No DBOS dependency/service was added.
+
+The operator requested finishing the 120-turn run before moving to a new chat. It is now completed and inspected. This change also replaces an unwieldy history/JSON inspector with server-paged searchable history, summary cards, filtered/paged decisions and one detail panel. The final UI image still needs operator installation/visual verification; browser automation was unavailable. Do not say the UI has been visually tested.
+
+## Verified live evidence
+
+Use `docs/releases/0.2/live-evidence.json` for complete summaries/specs. All costs are app ledger microdollars rounded upward, not a provider-invoice audit. Run UUIDs:
+
+- Original shared native failed smoke: `2246e796-fda3-411d-bbaa-3568daadfcd4`, operator-paused at15:6waits/9invalid,1,880micro. Historical evidence; do not resume under new profiles or repair outputs.
+- Corrected original baseline6: `8ba35bc7-d25c-4cc4-9c3d-1cb8aa7727d9`,6waits,557micro.
+- Original baseline18: `09d52210-c418-4040-98cf-2a01438c6d1a`,18waits,1,940micro.
+- Exploration18: `7d64d5b5-19df-4e98-96d3-a0005255bd25`,8moves/10utterances,1,961micro.
+- Balanced baseline18: `c2ef9202-c09b-48fe-83b2-802a773fcae1`,16moves/2waits,1,792micro.
+- Exploration120: `43cb67a2-57d5-4ce4-8984-b73f85fcccd1`,85moves/32utterances/2waits/1rejected read of empty note,13,365micro. Paused normally at103 for120-second invocation cap, explicitly resumed by operator and completed120. Forty turns per resident,0invalid,0unresolved,0reservations. No objects manipulated/transferred and no notes written/read successfully. Route closure off.
+
+These are one-run exploratory observations per configuration, not causal estimates. Baseline-balanced and exploration share tool formatting but differ in instructions; the historical original prompt does not share that formatting. Activity is not cooperation. Character speech includes repeated introductions and unsupported details; speech does not establish world facts. Do not invent storylines or characterize these trials as a civilization emerging.
+
+## Runtime design
+
+- `shared_world.py`: immutable residents, exclusive object position, scoped speech, object-attached authored/revisioned notes, per-agent feedback and union of last8 witnessed events per resident (max24 events for3). Actor comes from cursor. No private notebook/RAG yet.
+- `conditions.py`: original baseline preserved elsewhere; explicit balanced and exploration context variants. Exploration assigns broad curiosity, not specific actions/cooperation.
+- `domain.py`: dispatches saved rules/context version to state type and resolver. Old rooms-v1 behavior stays unchanged.
+- `provider_loop.py`: same prepare/reserve/dispatch/persist/settle/resolve/atomic-commit loop for both worlds.
+- `persistence.py`: authoritative actor/context/effect validation; world state and cursor commit together; replay opens read-only and invokes no model/reducer.
+- `inference.py`: existing single-worker billing ledger, no automatic retries on uncertain dispatch, persisted received evidence before normalization, synthetic/hosted budgets separated.
+- `providers/openrouter.py`: SDK no retries, exact preflight-qualified route/privacy/rate card. Separate structured/native contracts and pinned prompt-treatment identities; old histories never silently change profiles.
+- `dashboard.py`: private FastAPI app, one worker, process lock, no inference on restart. /status now supports limit/offset/q with additive metadata; default100 preserves read client compatibility. UI search can reach runs older than100.
+- `diagnostics.py`: descriptive flags only; malformed envelopes must remain inspectable. No proposal repair.
+
+Provider/world tests simulate transport only. Fixtures are explicitly synthetic and live paths never choose scripted behavior. The120fixture waits after its first18 demonstration decisions; it is not social evidence.
+
+## Operation / access
+
+Normal operation is through the ZimaOS app UI at `http://zimaos.local:8787`; keep all mounts/ports. Container `terrarium`, `/DATA/AppData/terrarium` mounted at `/data`, secret key separately mounted read-only. Temporary source checkout/build containers on ZimaOS were removed. Do not reintroduce them or use broad Docker cleanup.
+
+Direct inspection from this checkout:
+
+```sh
+python3 scripts/inspect_terrarium.py latest --known-hosts /tmp/terrarium-known-hosts
+python3 scripts/inspect_terrarium.py 43cb67a2-57d5-4ce4-8984-b73f85fcccd1 --known-hosts /tmp/terrarium-known-hosts --json
+```
+
+The SSH key is at `~/.ssh/terrarium_inspect`, user `arod7533`, host `zimaos.local`. Key access is restricted to `status` and validated `run UUID` GETs via a forced `/bin/sh /DATA/.config/terrarium/inspect` helper; it cannot deploy, run shell/Docker commands, start/pause/resume inference or reveal credentials. Never remove restrictions or bypass them. No password/key content belongs in chat/docs. Known-hosts path is temporary; if missing, establish trusted host identity through normal verification, not disabled checking. Sandbox network may require escalation. Respect async exec session completion before reading redirected JSON.
+
+An earlier OpenRouter key was pasted in chat and replaced; do not retrieve/reuse it. Installed token and provider key stay on the server. Paid tests require explicit operator authorization and bounded settings. The current completed120 experiment does not authorize more spending.
+
+## Working preferences
+
+Tony wants concept-led learning: explain intent, alternatives, evals vs tests, context/memory/RAG, measurement, logging and failure modes. Implement routine work; do not assign trivial coding exercises. Prefer conventional patterns and a small system. Avoid hallucinated continuity and architecture sprawl from a prior narrative-game project. Architecture docs should be concrete and linear.
+
+The experiment remains primary. The Inhabotants is a possible free public outlet for authentic histories with branded updates and optional support; no paid disruptions initially. Let real output, retention and low maintenance inform revenue choices. Long-term aspiration is$10–20k annual operating profit if mostly hands-off, not a launch forecast. Agents/skills should do routine work; deterministic code handles checks. No social account creation/posting is currently authorized or implemented. Do not turn baseline prompts into engagement optimization.
+
+The user previously explicitly requested independent agent reviews. Existing reviewer task was `/root/independent_review`; if that agent is unavailable in a fresh session, follow the applicable current delegation instructions.
+
+## Verification and next work
+
+164 Python tests and5 Node inspector logic tests pass. Run `UV_CACHE_DIR=/tmp/terrarium-uv-cache uv run --locked pytest -q`, `node --test tests/web-inspector.test.cjs`, and `node --check src/terrarium/web/app.js` when appropriate. Known nonblocking Starlette TestClient/httpx deprecation warning. Node tests use a minimal DOM boundary, not rendered visual tests. No new dependencies.
+
+Independent review identified/fixed lost local observation retention, malformed-output diagnostic crashes, resume selection mismatch and overlapping polling starvation. Preserve those regressions.
+
+Next: verify the published compact inspector image is installed; inspect completed run persistence after that restart; review and explicitly close0.2's supervised scope with documented limitations. Then propose the small0.2.1 read-only observer/evidence assessment before notebook/RAG work. Do not start a new paid batch or implement automatic story/social publication just because they appear in the roadmap.

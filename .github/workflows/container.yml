@@ -35,6 +35,8 @@ jobs:
           python -m pip install uv==0.13.7
           uv sync --locked
           uv run pytest -q
+          node --check src/terrarium/web/app.js
+          node --test tests/web-inspector.test.cjs
       - name: Build and test actual container without a real key
         env:
           SOURCE_REPOSITORY: ${{ github.repository }}

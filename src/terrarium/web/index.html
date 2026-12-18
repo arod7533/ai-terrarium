@@ -9,7 +9,7 @@
 <p id="message" role="status"></p>
 <div id="controls" hidden>
 <section><h2>Runner status</h2><p id="status"></p><button id="readiness" type="button">Check secret and storage · no model calls</button><pre id="readiness-result"></pre></section>
-<section><h2>Start a run</h2><p>Starting or restarting this app never starts a run. Test runs use synthetic responses and cost no credits.</p>
+<details id="new-run" class="panel"><summary>Start a new run</summary><div class="panel-content"><p>Starting or restarting this app never starts a run. Test runs use synthetic responses and cost no credits.</p>
 <form id="run-form">
 <label>World<select id="world"><option value="rooms-v1">0.1 · one agent, two rooms</option><option value="shared-v1">0.2 · three agents, shared objects and notes</option></select></label>
 <label>Prompt condition<select id="condition" disabled><option value="baseline">Original baseline · no assigned goal</option><option value="baseline_balanced">Balanced baseline · no assigned goal</option><option value="exploration">Exploration · curiosity motivation</option></select></label>
@@ -27,8 +27,18 @@
 <label>Maximum output tokens<input id="output-tokens" type="number" min="16" max="256" value="256"></label></div>
 <label class="check"><input id="authorize" type="checkbox">I authorize this bounded paid run.</label>
 <p>Reservations are conservative. Unknown billing pauses the run. Local controls cannot guarantee the provider’s invoice; keep your provider key limit in place.</p>
-</div><button id="start">Start offline test</button></form></section>
-<section><h2>Run history</h2><p>No runs resume automatically after an app restart.</p><div id="runs"></div></section>
-<section id="inspector" hidden><h2>Run inspector</h2><p id="run-status"></p><div class="actions"><button id="pause" type="button">Pause after current decision</button><button id="resume" type="button">Resume this run</button><button id="revalidate" type="button" hidden>Recheck saved routing · no model call</button></div><pre id="summary"></pre><details><summary>Output diagnostics</summary><pre id="diagnostics"></pre></details><details><summary>Saved request attempts and routing evidence</summary><pre id="attempts"></pre></details><div id="events"></div></section>
+</div><button id="start">Start offline test</button></form></div></details>
+<div class="workspace">
+<section class="history"><h2>Runs</h2><label>Search runs<input id="run-search" type="search" placeholder="ID, condition or status"></label><div id="runs"></div><div class="pager"><button id="runs-prev" type="button">Previous</button><span id="runs-page" aria-live="polite"></span><button id="runs-next" type="button">Next</button></div><p class="muted">Select a run to inspect. Restarting never resumes it.</p></section>
+<section id="inspector" hidden><div class="inspector-heading"><div><h2>Run inspector</h2><p id="run-status"></p></div><button id="close-inspector" type="button">Close</button></div>
+<p id="run-meta" class="muted"></p><div id="summary-cards" class="summary-cards"></div><p id="outcomes"></p>
+<div class="actions"><button id="pause" type="button">Pause after current decision</button><button id="resume" type="button">Resume this run</button><button id="revalidate" type="button" hidden>Recheck saved routing · no model call</button></div>
+<div class="fields filters"><label>Agent<select id="agent-filter"><option value="">All agents</option></select></label><label>Outcome<select id="outcome-filter"><option value="">All outcomes</option><option value="issues">Rejected or invalid</option></select></label></div>
+<div class="table-scroll"><table><thead><tr><th>Turn</th><th>Agent</th><th>Action / outcome</th><th>Room</th><th>Cost</th></tr></thead><tbody id="events"></tbody></table></div>
+<div class="pager"><button id="events-prev" type="button">Previous</button><span id="events-page" aria-live="polite"></span><button id="events-next" type="button">Next</button></div>
+<div id="decision-detail" hidden><div class="inspector-heading"><h3 id="decision-title"></h3><button id="close-decision" type="button">Close decision</button></div><p id="decision-description"></p><details><summary>Context seen by this agent</summary><pre id="decision-context"></pre></details><details><summary>Returned model output</summary><pre id="decision-output"></pre></details><details><summary>Complete decision record</summary><pre id="decision-raw"></pre></details></div>
+<details><summary>Run configuration and raw summary</summary><pre id="summary"></pre></details><details><summary>Output diagnostics</summary><pre id="diagnostics"></pre></details><details><summary>Saved attempts and routing evidence</summary><pre id="attempts"></pre></details>
+</section><section id="inspection-empty"><h2>Select a run</h2><p>Choose a run on the left to see its progress, outcomes and decisions.</p></section>
+</div>
 </div><footer>Versioned worlds · private operator controls · experimental 0.2</footer>
 </main></body></html>

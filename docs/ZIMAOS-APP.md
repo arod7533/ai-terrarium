@@ -64,3 +64,8 @@ If the temporary clone's `data/` contains a database, preserve it and choose whi
 ## Model selection defaults
 
 The next UI image provides curated model/endpoint dropdowns with Mistral Small 3.2 and DeepInfra FP8 selected. Native tools and 256 output tokens are the form defaults; price ceilings remain $1/$5 per million input/output tokens. Add further routes only as explicitly reviewed choices. These defaults are convenience settings, not proof of current endpoint availability or prices; preflight still checks each new hosted run. They do not change saved runs, world/condition choices, the offline-provider default or the unchecked paid authorization.
+
+
+## Compact history and inspection
+
+The next image shows eight history entries per page with search (run ID, condition or status). Select one run to see compact progress/cost/error cards, then filter decisions by agent or outcome. Decision pages contain at most fifteen rows. Select a turn number to inspect its result; expand context/output/full record only when needed. Raw summaries and routing remain accessible in collapsed sections. The new-run form is collapsed by default and paid authorization clears after submission. Paging changes presentation only; stored records are retained.

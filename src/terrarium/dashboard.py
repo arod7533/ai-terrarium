@@ -13,7 +13,7 @@ from time import monotonic
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -282,12 +282,25 @@ def create_app(data_dir="/data", secret_file="/run/secrets/openrouter_api_key"):
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     @app.get("/api/status", dependencies=[Depends(authenticated)])
-    def status():
+    def status(limit: int = Query(default=100, ge=1, le=100),
+               offset: int = Query(default=0, ge=0), q: str = Query(default="", max_length=160)):
         control = app.state.control
         with Store(control.database, readonly=True) as store:
-            jobs = [dict(row) for row in store.connection.execute("SELECT run_id,status,message,created_at FROM app_runs ORDER BY rowid DESC LIMIT 100")]
+            needle = q.strip().lower()
+            where = "instr(lower(run_id || ' ' || status || ' ' || spec), ?) > 0"
+            total = store.connection.execute(f"SELECT COUNT(*) FROM app_runs WHERE {where}", (needle,)).fetchone()[0]
+            jobs = []
+            for row in store.connection.execute(
+                    f"SELECT run_id,status,message,created_at,spec FROM app_runs WHERE {where} ORDER BY rowid DESC LIMIT ? OFFSET ?",
+                    (needle, limit, offset)):
+                job = dict(row)
+                spec = json.loads(job.pop("spec"))
+                job.update(condition=spec.get("condition", "baseline"), provider=spec.get("mode", "fake"),
+                           decisions=spec.get("decisions"))
+                jobs.append(job)
         return {"active_run": control.active_run, "secret_file_present": control.secret_file.is_file(),
-                "monthly_cap_microdollars": MONTHLY_CAP, "max_session_seconds": MAX_SECONDS, "runs": jobs}
+                "monthly_cap_microdollars": MONTHLY_CAP, "max_session_seconds": MAX_SECONDS,
+                "runs": jobs, "total_runs": total, "offset": offset, "limit": limit}
 
     @app.post("/api/readiness", dependencies=[Depends(authenticated)])
     def readiness():

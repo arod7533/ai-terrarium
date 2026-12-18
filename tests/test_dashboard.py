@@ -180,3 +180,27 @@ def test_shared_dashboard_120_decisions_and_restart_without_key(tmp_path):
         assert client.get("/api/status", headers=headers).json()["active_run"] is None
         restored = client.get(f"/api/runs/{run_id}", headers=headers).json()
         assert restored == result
+
+
+def test_run_history_is_searchable_and_paged_without_hiding_old_runs(tmp_path):
+    app = create_app(tmp_path / 'data', tmp_path / 'missing')
+    with TestClient(app) as client:
+        headers = {'X-Control-Token': app.state.control.token}
+        with Store(app.state.control.database) as store:
+            for i in range(105):
+                spec = json.dumps({'mode': 'fake', 'condition': 'exploration' if i % 2 else 'baseline', 'decisions': 18})
+                store.connection.execute("INSERT INTO app_runs(run_id,spec,status,message) VALUES (?,?,?,?)",
+                    (f'run-{i:03}', spec, 'completed', 'Done'))
+        page = client.get('/api/status?limit=8&offset=0', headers=headers).json()
+        assert page['total_runs'] == 105
+        assert len(page['runs']) == 8
+        assert page['runs'][0]['run_id'] == 'run-104'
+        assert page['runs'][1]['condition'] == 'exploration'
+        oldest = client.get('/api/status?limit=8&offset=104', headers=headers).json()
+        assert [r['run_id'] for r in oldest['runs']] == ['run-000']
+        found = client.get('/api/status?q=EXPLORATION&limit=8', headers=headers).json()
+        assert found['total_runs'] == 52
+        assert all(r['condition'] == 'exploration' for r in found['runs'])
+        assert client.get('/api/status?limit=101', headers=headers).status_code == 422
+        assert client.get('/api/status?offset=-1', headers=headers).status_code == 422
+        assert client.get('/api/status?limit=8').status_code == 401

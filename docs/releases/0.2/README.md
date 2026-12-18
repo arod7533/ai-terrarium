@@ -1,6 +1,6 @@
 # 0.2 candidate: three agents sharing one world
 
-Candidate version: `0.2.0rc1`. Implementation and offline verification are available. **0.2 is not closed:** target image validation and separately authorized live 18/120-decision runs are pending. No multi-agent social result is claimed. Explicit operator resume remains the operating model; ADR 009's target DBOS comparison is still pending before unattended operation.
+Candidate version: `0.2.0rc1`. Implementation, offline verification and supervised live 18/120-decision runs are available. The latest live run completed after explicit resume at the two-minute boundary. **Final closeout remains pending**, including target verification of the revised inspector; see the live evidence below. No multi-agent social result is claimed. Explicit operator resume remains the operating model; ADR 009's target DBOS comparison is still pending before unattended operation.
 
 ## What changed
 
@@ -70,3 +70,26 @@ Known limits: no private notebooks, retrieval, generations, finite resources or 
 ## Follow-up native contract candidate
 
 The initial live shared-world run failed contract qualification: six valid waits and nine malformed outputs in 15 decisions. [Checkpoint 10](../../checkpoints/010-shared-native-contract.md) records the evidence, explicit native argument guidance under a new profile version, direct read-only inspection and pending fresh live test. Version `0.2.0rc2` is the follow-up candidate; the original rc1 image above is retained as historical deployment evidence, not the recommended next qualification image.
+
+
+## Supervised live evidence — December 18, 2026
+
+[Machine-readable summaries](live-evidence.json) were retrieved directly through restricted inspection, not transcribed from screenshots. The three 18-decision samples differ as follows:
+
+| Condition | Outcomes | Ledger cost |
+|---|---|---|
+| Original baseline (`09d52210`) | 18 waits | $0.001940 |
+| Balanced baseline (`c2ef9202`) | 16 moves, 2 waits | $0.001792 |
+| Exploration (`7d64d5b5`) | 8 moves, 10 utterances | $0.001961 |
+
+All three completed without invalid outputs, unresolved attempts or retained reservations. Each resident acted six times. These are single-run observations, not independent-turn replications or evidence that curiosity alone causes activity. The balanced baseline and exploration share tool formatting; the original baseline does not. The exploration transcript includes repeated introductions and an unsupported “welcome back” claim; attributed speech is not treated as authoritative world history.
+
+The 120-decision exploration run `43cb67a2-57d5-4ce4-8984-b73f85fcccd1` used the same qualified model/route, native tools, 256 maximum output tokens, $0.10 total cap and route closure disabled. It paused after decision 103 for the two-minute invocation limit. The operator explicitly resumed the same run, which completed at 120 with 120 settled attempts, 0 unresolved attempts and 0 reservations. Each resident acted 40 times. Outcomes: 85 moves, 32 utterances, 2 waits and 1 rejected read_note because object_1 had no note. No objects were picked up, dropped or transferred; no notes were written or successfully read. All objects remained in Room A. Do not describe this as live object/knowledge exchange.
+
+Recorded cost: 13,365 microdollars ($0.013365). Reported usage: 172,493 prompt tokens and 1,846 completion tokens. Mean latency: 1,089.79 ms; nearest-rank p95: 2,690.25 ms over 120 samples. Schema validity: 120/120; executed actions: 119/120, counting waits as valid. This verifies bounded live scheduling, speech/movement execution, rejection handling and explicit continuation across the session boundary. It does not establish emergent cooperation, useful long-term memory, civilization behavior or unattended durability. Historical failure runs remain preserved.
+
+## Compact inspector candidate
+
+History is server-paged (8 visible rows) and searchable by ID, status or configuration text; the legacy inspection client's default status response remains compatible. The inspector shows progress, recorded cost, invalid/rejected counts and unresolved attempts, then 15 decisions per page with agent/outcome filters. One decision panel opens at a time, with context, returned output and the full record available in collapsed disclosures. Starting a new run and raw run metadata are also collapsed. Mobile layout stacks the panes. Selection guards prevent a delayed response from another or older request replacing the current view. Paid authorization clears after successful submission.
+
+Verification: 164 Python tests plus five Node inspector behavior tests pass. The latter execute the actual JavaScript with a minimal DOM boundary and cover pagination/filtering, inert text delayed selection responses resume target consistency and slow polling; they are not rendered-browser or visual tests. Browser access was unavailable, so final target visual verification remains an operator step. No inference policy, saved run specification or world behavior changed in the inspector update.

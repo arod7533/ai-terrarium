@@ -1,0 +1,404 @@
+{
+  "source": "Direct authenticated read-only ZimaOS app inspection; ledger-reported amounts, not provider invoice audit.",
+  "runs": [
+    {
+      "run_id": "8ba35bc7-d25c-4cc4-9c3d-1cb8aa7727d9",
+      "status": "completed",
+      "spec": {
+        "mode": "openrouter",
+        "world_version": "shared-v1",
+        "close_route": false,
+        "decisions": 6,
+        "run_cap_microdollars": 100000,
+        "model": "mistralai/mistral-small-3.2-24b-instruct",
+        "endpoint": "deepinfra/fp8",
+        "response_mode": "tools",
+        "prompt_ceiling_per_million": 1.0,
+        "completion_ceiling_per_million": 5.0,
+        "max_output_tokens": 256,
+        "authorize_paid": true
+      },
+      "condition": "baseline",
+      "summary": {
+        "type": "summary",
+        "provider": "openrouter",
+        "synthetic": false,
+        "decisions": 6,
+        "outcomes": {
+          "waited": 6
+        },
+        "model_calls": 6,
+        "inference_cost_microdollars": 557,
+        "inference_cost_usd": 0.000557,
+        "cost_scope": "run_attempts",
+        "committed_decision_cost_microdollars": 557,
+        "attempts": 6,
+        "dispatched_attempts": 6,
+        "unresolved_attempts": 0,
+        "reserved_microdollars": 0,
+        "paused": false,
+        "metrics": {
+          "denominator": "committed_decisions",
+          "decisions": 6,
+          "executed_actions": 6,
+          "schema_failures": 0,
+          "world_rejections": 0,
+          "executed_action_rate": 1.0,
+          "schema_valid_rate": 1.0,
+          "by_agent": {
+            "agent_1": {
+              "waited": 2
+            },
+            "agent_2": {
+              "waited": 2
+            },
+            "agent_3": {
+              "waited": 2
+            }
+          },
+          "object_transfers": 0,
+          "utterances": 0,
+          "note_reads": 0,
+          "note_writes": 0,
+          "prompt_tokens": {
+            "total": 7236,
+            "reported_decisions": 6
+          },
+          "completion_tokens": {
+            "total": 58,
+            "reported_decisions": 6
+          },
+          "latency_ms": {
+            "samples": 6,
+            "mean": 767.672863000674,
+            "p95_nearest_rank": 1412.3322770028608
+          }
+        }
+      },
+      "diagnostic_findings": {}
+    },
+    {
+      "run_id": "09d52210-c418-4040-98cf-2a01438c6d1a",
+      "status": "completed",
+      "spec": {
+        "mode": "openrouter",
+        "world_version": "shared-v1",
+        "close_route": false,
+        "decisions": 18,
+        "run_cap_microdollars": 100000,
+        "model": "mistralai/mistral-small-3.2-24b-instruct",
+        "endpoint": "deepinfra/fp8",
+        "response_mode": "tools",
+        "prompt_ceiling_per_million": 1.0,
+        "completion_ceiling_per_million": 5.0,
+        "max_output_tokens": 256,
+        "authorize_paid": true
+      },
+      "condition": "baseline",
+      "summary": {
+        "type": "summary",
+        "provider": "openrouter",
+        "synthetic": false,
+        "decisions": 18,
+        "outcomes": {
+          "waited": 18
+        },
+        "model_calls": 18,
+        "inference_cost_microdollars": 1940,
+        "inference_cost_usd": 0.00194,
+        "cost_scope": "run_attempts",
+        "committed_decision_cost_microdollars": 1940,
+        "attempts": 18,
+        "dispatched_attempts": 18,
+        "unresolved_attempts": 0,
+        "reserved_microdollars": 0,
+        "paused": false,
+        "metrics": {
+          "denominator": "committed_decisions",
+          "decisions": 18,
+          "executed_actions": 18,
+          "schema_failures": 0,
+          "world_rejections": 0,
+          "executed_action_rate": 1.0,
+          "schema_valid_rate": 1.0,
+          "by_agent": {
+            "agent_1": {
+              "waited": 6
+            },
+            "agent_2": {
+              "waited": 6
+            },
+            "agent_3": {
+              "waited": 6
+            }
+          },
+          "object_transfers": 0,
+          "utterances": 0,
+          "note_reads": 0,
+          "note_writes": 0,
+          "prompt_tokens": {
+            "total": 25047,
+            "reported_decisions": 18
+          },
+          "completion_tokens": {
+            "total": 254,
+            "reported_decisions": 18
+          },
+          "latency_ms": {
+            "samples": 18,
+            "mean": 1113.9765932190737,
+            "p95_nearest_rank": 2120.760920995963
+          }
+        }
+      },
+      "diagnostic_findings": {}
+    },
+    {
+      "run_id": "7d64d5b5-19df-4e98-96d3-a0005255bd25",
+      "status": "completed",
+      "spec": {
+        "mode": "openrouter",
+        "world_version": "shared-v1",
+        "condition": "exploration",
+        "close_route": false,
+        "decisions": 18,
+        "run_cap_microdollars": 100000,
+        "model": "mistralai/mistral-small-3.2-24b-instruct",
+        "endpoint": "deepinfra/fp8",
+        "response_mode": "tools",
+        "prompt_ceiling_per_million": 1.0,
+        "completion_ceiling_per_million": 5.0,
+        "max_output_tokens": 256,
+        "authorize_paid": true
+      },
+      "condition": "exploration",
+      "summary": {
+        "type": "summary",
+        "provider": "openrouter",
+        "synthetic": false,
+        "decisions": 18,
+        "outcomes": {
+          "spoke": 10,
+          "moved": 8
+        },
+        "model_calls": 18,
+        "inference_cost_microdollars": 1961,
+        "inference_cost_usd": 0.001961,
+        "cost_scope": "run_attempts",
+        "committed_decision_cost_microdollars": 1961,
+        "attempts": 18,
+        "dispatched_attempts": 18,
+        "unresolved_attempts": 0,
+        "reserved_microdollars": 0,
+        "paused": false,
+        "metrics": {
+          "denominator": "committed_decisions",
+          "decisions": 18,
+          "executed_actions": 18,
+          "schema_failures": 0,
+          "world_rejections": 0,
+          "executed_action_rate": 1.0,
+          "schema_valid_rate": 1.0,
+          "by_agent": {
+            "agent_1": {
+              "spoke": 4,
+              "moved": 2
+            },
+            "agent_2": {
+              "spoke": 2,
+              "moved": 4
+            },
+            "agent_3": {
+              "spoke": 4,
+              "moved": 2
+            }
+          },
+          "object_transfers": 0,
+          "utterances": 10,
+          "note_reads": 0,
+          "note_writes": 0,
+          "prompt_tokens": {
+            "total": 24988,
+            "reported_decisions": 18
+          },
+          "completion_tokens": {
+            "total": 391,
+            "reported_decisions": 18
+          },
+          "latency_ms": {
+            "samples": 18,
+            "mean": 936.6709928322557,
+            "p95_nearest_rank": 2213.2103540061507
+          }
+        }
+      },
+      "diagnostic_findings": {}
+    },
+    {
+      "run_id": "c2ef9202-c09b-48fe-83b2-802a773fcae1",
+      "status": "completed",
+      "spec": {
+        "mode": "openrouter",
+        "world_version": "shared-v1",
+        "condition": "baseline_balanced",
+        "close_route": false,
+        "decisions": 18,
+        "run_cap_microdollars": 100000,
+        "model": "mistralai/mistral-small-3.2-24b-instruct",
+        "endpoint": "deepinfra/fp8",
+        "response_mode": "tools",
+        "prompt_ceiling_per_million": 1.0,
+        "completion_ceiling_per_million": 5.0,
+        "max_output_tokens": 256,
+        "authorize_paid": true
+      },
+      "condition": "baseline_balanced",
+      "summary": {
+        "type": "summary",
+        "provider": "openrouter",
+        "synthetic": false,
+        "decisions": 18,
+        "outcomes": {
+          "waited": 2,
+          "moved": 16
+        },
+        "model_calls": 18,
+        "inference_cost_microdollars": 1792,
+        "inference_cost_usd": 0.001792,
+        "cost_scope": "run_attempts",
+        "committed_decision_cost_microdollars": 1792,
+        "attempts": 18,
+        "dispatched_attempts": 18,
+        "unresolved_attempts": 0,
+        "reserved_microdollars": 0,
+        "paused": false,
+        "metrics": {
+          "denominator": "committed_decisions",
+          "decisions": 18,
+          "executed_actions": 18,
+          "schema_failures": 0,
+          "world_rejections": 0,
+          "executed_action_rate": 1.0,
+          "schema_valid_rate": 1.0,
+          "by_agent": {
+            "agent_1": {
+              "waited": 1,
+              "moved": 5
+            },
+            "agent_2": {
+              "waited": 1,
+              "moved": 5
+            },
+            "agent_3": {
+              "moved": 6
+            }
+          },
+          "object_transfers": 0,
+          "utterances": 0,
+          "note_reads": 0,
+          "note_writes": 0,
+          "prompt_tokens": {
+            "total": 23264,
+            "reported_decisions": 18
+          },
+          "completion_tokens": {
+            "total": 194,
+            "reported_decisions": 18
+          },
+          "latency_ms": {
+            "samples": 18,
+            "mean": 872.5602561648379,
+            "p95_nearest_rank": 1532.6043279928854
+          }
+        }
+      },
+      "diagnostic_findings": {}
+    },
+    {
+      "run_id": "43cb67a2-57d5-4ce4-8984-b73f85fcccd1",
+      "status": "completed",
+      "spec": {
+        "mode": "openrouter",
+        "world_version": "shared-v1",
+        "condition": "exploration",
+        "close_route": false,
+        "decisions": 120,
+        "run_cap_microdollars": 100000,
+        "model": "mistralai/mistral-small-3.2-24b-instruct",
+        "endpoint": "deepinfra/fp8",
+        "response_mode": "tools",
+        "prompt_ceiling_per_million": 1.0,
+        "completion_ceiling_per_million": 5.0,
+        "max_output_tokens": 256,
+        "authorize_paid": true
+      },
+      "condition": "exploration",
+      "summary": {
+        "type": "summary",
+        "provider": "openrouter",
+        "synthetic": false,
+        "decisions": 120,
+        "outcomes": {
+          "spoke": 32,
+          "moved": 85,
+          "waited": 2,
+          "rejected": 1
+        },
+        "model_calls": 120,
+        "inference_cost_microdollars": 13365,
+        "inference_cost_usd": 0.013365,
+        "cost_scope": "run_attempts",
+        "committed_decision_cost_microdollars": 13365,
+        "attempts": 120,
+        "dispatched_attempts": 120,
+        "unresolved_attempts": 0,
+        "reserved_microdollars": 0,
+        "paused": false,
+        "metrics": {
+          "denominator": "committed_decisions",
+          "decisions": 120,
+          "executed_actions": 119,
+          "schema_failures": 0,
+          "world_rejections": 1,
+          "executed_action_rate": 0.9916666666666667,
+          "schema_valid_rate": 1.0,
+          "by_agent": {
+            "agent_1": {
+              "spoke": 14,
+              "rejected": 1,
+              "moved": 25
+            },
+            "agent_2": {
+              "moved": 32,
+              "waited": 1,
+              "spoke": 7
+            },
+            "agent_3": {
+              "spoke": 11,
+              "moved": 28,
+              "waited": 1
+            }
+          },
+          "object_transfers": 0,
+          "utterances": 32,
+          "note_reads": 0,
+          "note_writes": 0,
+          "prompt_tokens": {
+            "total": 172493,
+            "reported_decisions": 120
+          },
+          "completion_tokens": {
+            "total": 1846,
+            "reported_decisions": 120
+          },
+          "latency_ms": {
+            "samples": 120,
+            "mean": 1089.7902075166105,
+            "p95_nearest_rank": 2690.251798994723
+          }
+        }
+      },
+      "diagnostic_findings": {}
+    }
+  ]
+}
