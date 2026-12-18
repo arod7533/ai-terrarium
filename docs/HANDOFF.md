@@ -2,7 +2,7 @@
 
 ## Read first
 
-Read this file, `docs/ROADMAP.md`, `docs/releases/0.2/README.md` and `docs/ZIMAOS-INSPECTION.md`. Verify `git status`, recent commits and target run status before changing anything. Do not rely on chat history or assume that a candidate image has been installed. The latest image digest will be recorded in the release guide after publication.
+Read this file, `docs/ROADMAP.md`, `docs/releases/0.2/README.md` and `docs/ZIMAOS-INSPECTION.md`. Verify `git status`, recent commits and target run status before changing anything. Do not rely on chat history or assume that a candidate image has been installed. Latest published compact-inspector image (installation not yet confirmed): `ghcr.io/arod7533/ai-terrarium@sha256:b9e30556224745d38bfc0a3ca6102426bf0a56fc6aed0417a6c413ff52672e94`, source commit `6f2c50c331d67928431ffd377c1727ab910d7275`. CI passed; see the release guide.
 
 ## Current objective and boundary
 

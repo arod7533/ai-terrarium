@@ -93,3 +93,14 @@ Recorded cost: 13,365 microdollars ($0.013365). Reported usage: 172,493 prompt t
 History is server-paged (8 visible rows) and searchable by ID, status or configuration text; the legacy inspection client's default status response remains compatible. The inspector shows progress, recorded cost, invalid/rejected counts and unresolved attempts, then 15 decisions per page with agent/outcome filters. One decision panel opens at a time, with context, returned output and the full record available in collapsed disclosures. Starting a new run and raw run metadata are also collapsed. Mobile layout stacks the panes. Selection guards prevent a delayed response from another or older request replacing the current view. Paid authorization clears after successful submission.
 
 Verification: 164 Python tests plus five Node inspector behavior tests pass. The latter execute the actual JavaScript with a minimal DOM boundary and cover pagination/filtering, inert text delayed selection responses resume target consistency and slow polling; they are not rendered-browser or visual tests. Browser access was unavailable, so final target visual verification remains an operator step. No inference policy, saved run specification or world behavior changed in the inspector update.
+
+
+### Published compact inspector image
+
+Source commit `6f2c50c331d67928431ffd377c1727ab910d7275`; [workflow 50314485597](https://github.com/arod7533/ai-terrarium/actions/runs/50314485597) passed 164 Python tests, five Node inspector tests, actual Linux container checks and publication.
+
+```text
+ghcr.io/arod7533/ai-terrarium@sha256:b9e30556224745d38bfc0a3ca6102426bf0a56fc6aed0417a6c413ff52672e94
+```
+
+This is the latest candidate image for operator installation. Keep existing mounts/ports; no new paid run is required to inspect the completed120 history. Target installation and rendered layout verification are not yet confirmed.
