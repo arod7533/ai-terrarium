@@ -59,3 +59,8 @@ docker ps -a --filter ancestor=terrarium-private:local
 ```
 
 If the temporary clone's `data/` contains a database, preserve it and choose which history to migrate before running the new app; do not overwrite a newer database or copy an active SQLite file without a consistent backup. Once inspected, remove only the verified temporary clone and named test containers/images. Do not run broad Docker pruning, remove unrelated ZimaOS apps or delete volumes. No host cleanup has been performed by this repository workflow.
+
+
+## Model selection defaults
+
+The next UI image provides curated model/endpoint dropdowns with Mistral Small 3.2 and DeepInfra FP8 selected. Native tools and 256 output tokens are the form defaults; price ceilings remain $1/$5 per million input/output tokens. Add further routes only as explicitly reviewed choices. These defaults are convenience settings, not proof of current endpoint availability or prices; preflight still checks each new hosted run. They do not change saved runs, world/condition choices, the offline-provider default or the unchecked paid authorization.
