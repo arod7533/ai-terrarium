@@ -50,3 +50,8 @@ RAG supplies retrieved evidence to a model; it is not synonymous with a vector d
 Future evals should score retrieval against known relevant source IDs separately from downstream action/answer quality. They should also include stale notes, adversarial instructions inside notes and inaccessible records. No such retrieval or prompt-injection evidence is claimed today.
 
 Interview takeaway: memory retains, retrieval selects, and context engineering assembles. Each can fail independently and deserves its own test or eval.
+
+
+## Explicit motivation treatments (0.2 candidate)
+
+The original shared baseline remains unchanged. New balanced-baseline and exploration contexts share the same local observations, feedback, action schemas and native formatting; exploration alone supplies a broad curiosity motivation. Context identity is pinned separately from world physics. See [checkpoint 11](../checkpoints/011-exploration-condition.md). No private notebook or RAG is added by this change.

@@ -59,6 +59,8 @@ $("world").addEventListener("change", () => {
   $("decisions").max = shared ? "120" : "18";
   $("decisions").value = shared ? "18" : "6";
   $("close-route").disabled = !shared;
+  $("condition").disabled = !shared;
+  if (!shared) $("condition").value = "baseline";
   if (!shared) $("close-route").checked = false;
 });
 $("mode").addEventListener("change", () => {
@@ -71,7 +73,7 @@ $("readiness").addEventListener("click", async () => {
 });
 $("run-form").addEventListener("submit", async event => {
   event.preventDefault();
-  const body = {world_version: $("world").value, close_route: $("close-route").checked, mode: $("mode").value, decisions: Number($("decisions").value),
+  const body = {condition: $("condition").value, world_version: $("world").value, close_route: $("close-route").checked, mode: $("mode").value, decisions: Number($("decisions").value),
     run_cap_microdollars: Math.round(Number($("budget").value) * 1e6), model: $("model").value.trim(),
     endpoint: $("endpoint").value.trim(), response_mode: $("response-mode").value,
     prompt_ceiling_per_million: Number($("input-price").value), completion_ceiling_per_million: Number($("output-price").value),

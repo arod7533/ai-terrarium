@@ -1,0 +1,23 @@
+{
+  "experiment_id": "exploration-18-v1",
+  "purpose": "Exploratory observation of curiosity-motivated agents; not a causal comparison to the historical baseline",
+  "run_spec": {
+    "world_version": "shared-v1",
+    "condition": "exploration",
+    "mode": "openrouter",
+    "decisions": 18,
+    "run_cap_microdollars": 100000,
+    "model": "mistralai/mistral-small-3.2-24b-instruct",
+    "endpoint": "deepinfra/fp8",
+    "response_mode": "tools",
+    "prompt_ceiling_per_million": 1.0,
+    "completion_ceiling_per_million": 5.0,
+    "max_output_tokens": 256,
+    "close_route": false,
+    "authorize_paid": true
+  },
+  "authorization_note": "Operator requested one new bounded 18-decision exploration experiment. This file alone does not execute or authorize additional runs.",
+  "observations": ["schema failures and world rejections", "per-agent action distribution", "distinct rooms visited", "speech, object transfers and note writes/reads", "reported tokens, cost and latency"],
+  "limits": ["one run with six decisions per resident", "no automatic retries or corrective calls", "waiting remains legal", "no significance or causal-effect claim", "fixed initial world, no route closure"],
+  "control_for_future_comparison": "baseline_balanced, using the same model, initial state, limits and native format contract"
+}

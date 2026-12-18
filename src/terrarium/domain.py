@@ -1,6 +1,7 @@
 """Explicit version dispatch; old run histories retain their original world rules."""
 
 from terrarium import decisions, shared_world
+from terrarium.conditions import BalancedRules, ExplorationRules
 from terrarium.world import WorldState
 
 
@@ -10,4 +11,6 @@ def runtime(config):
         return WorldState, decisions
     if version == "shared-v1" and config["context_version"] == "shared-v1":
         return shared_world.SharedWorld, shared_world
+    if version == "shared-v1" and config["context_version"] in ("shared-balanced-v1", "shared-explore-v1"):
+        return shared_world.SharedWorld, (ExplorationRules if config["context_version"] == "shared-explore-v1" else BalancedRules)
     raise ValueError("Unsupported world/context version")

@@ -38,6 +38,7 @@ class RunSpec(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     mode: Literal["fake", "openrouter"] = "fake"
     world_version: Literal["rooms-v1", "shared-v1"] = "rooms-v1"
+    condition: Literal["baseline", "baseline_balanced", "exploration"] = "baseline"
     close_route: bool = False
     decisions: int = Field(default=6, ge=1, le=120)
     run_cap_microdollars: int = Field(default=100_000, ge=1000, le=2_000_000)
@@ -51,6 +52,8 @@ class RunSpec(BaseModel):
 
     @model_validator(mode="after")
     def explicit_payment(self):
+        if self.world_version == "rooms-v1" and self.condition != "baseline":
+            raise ValueError("Prompt conditions require the shared world")
         if self.world_version == "rooms-v1" and (self.decisions > 18 or self.close_route):
             raise ValueError("Single-agent runs allow at most 18 decisions and no route closure")
         if self.mode == "openrouter" and (not self.authorize_paid or not self.model.strip() or not self.endpoint.strip()):
@@ -147,7 +150,7 @@ class Controller:
                     completion_ceiling=str(spec.completion_ceiling_per_million / 1_000_000),
                     max_output_tokens=spec.max_output_tokens, decision_limit=spec.decisions,
                     pinned_manifest=json.loads(store._run(run_id)["manifest"]), allow_identity_upgrade=True,
-                    world_version=spec.world_version, closure_at=60 if spec.close_route else None)
+                    world_version=spec.world_version, closure_at=60 if spec.close_route else None, condition=spec.condition)
                 candidate = next(row for row in job["attempts"] if row["pause_reason"] == "Missing or unexpected routing evidence, fallback or request transformation")
                 InferenceLedger(store).revalidate_routing(candidate["attempt_id"], provider)
             self.update(run_id, "paused", "Saved response verified without a model call. Resume explicitly to continue.")
@@ -214,6 +217,9 @@ class Controller:
                 if spec.mode == "fake":
                     provider = (SharedFixtureProvider(spec.decisions, 60 if spec.close_route else None)
                                 if spec.world_version == "shared-v1" else FixtureProvider())
+                    if spec.world_version == "shared-v1" and spec.condition != "baseline":
+                        from terrarium.conditions import VERSIONS
+                        provider.profile.update(context_version=VERSIONS[spec.condition], condition=spec.condition)
                 else:
                     client = client_for(read_api_key(self.secret_file))
                     provider = OpenRouterProvider.preflight(client, model=spec.model, endpoint=spec.endpoint,
@@ -221,7 +227,7 @@ class Controller:
                         completion_ceiling=str(spec.completion_ceiling_per_million / 1_000_000),
                         max_output_tokens=spec.max_output_tokens, decision_limit=spec.decisions,
                         pinned_manifest=pinned, world_version=spec.world_version,
-                        closure_at=60 if spec.close_route else None)
+                        closure_at=60 if spec.close_route else None, condition=spec.condition)
                 if not resume:
                     create_provider_run(store, run_id, provider, month,
                                         MONTHLY_CAP, spec.run_cap_microdollars)
