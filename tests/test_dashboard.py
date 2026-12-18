@@ -204,3 +204,22 @@ def test_run_history_is_searchable_and_paged_without_hiding_old_runs(tmp_path):
         assert client.get('/api/status?limit=101', headers=headers).status_code == 422
         assert client.get('/api/status?offset=-1', headers=headers).status_code == 422
         assert client.get('/api/status?limit=8').status_code == 401
+
+
+def test_private_continuity_option_offline_restart_and_paid_gate(tmp_path):
+    data = tmp_path / "data"
+    with TestClient(create_app(data, tmp_path / "missing")) as client:
+        headers = {"X-Control-Token": (data / "control_token").read_text()}
+        assert 'value="private_continuity"' in client.get("/").text
+        body = {"world_version": "shared-v1", "condition": "private_continuity", "mode": "fake", "decisions": 6}
+        result = client.post("/api/runs", headers=headers, json=body)
+        assert result.status_code == 202
+        run_id = result.json()["run_id"]
+        run = wait_for(client, headers, run_id)
+        assert run["status"] == "completed"
+        assert run["decisions"][0]["context"]["version"] == "shared-continuity-v1"
+        assert run["decisions"][0]["context"]["private_record"] is None
+        assert client.post("/api/runs", headers=headers, json={**body, "mode": "openrouter"}).status_code == 422
+    with TestClient(create_app(data, tmp_path / "missing")) as client:
+        headers = {"X-Control-Token": (data / "control_token").read_text()}
+        assert client.get(f"/api/runs/{run_id}", headers=headers).json()["decisions"] == run["decisions"]

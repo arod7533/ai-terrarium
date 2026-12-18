@@ -104,3 +104,9 @@ ghcr.io/arod7533/ai-terrarium@sha256:b9e30556224745d38bfc0a3ca6102426bf0a56fc6ae
 ```
 
 This is the latest candidate image for operator installation. Keep existing mounts/ports; no new paid run is required to inspect the completed120 history. Target installation and rendered layout verification are not yet confirmed.
+
+## Closeout reinspection
+
+See [December 18 closeout review](closeout.md) for fresh restricted target inspection and passing local checks. Supervised execution criteria pass; exact compact image identity and rendered UI verification remain pending. See the [bounded persistence proposal](../../experiments-persistent-behavior-proposal.md) before further behavioral work.
+
+Operator subsequently confirmed the compact image digest and provided desktop rendering evidence. The supervised 0.2 scope is closed with residual interactive/mobile UI coverage limits; see the closeout review addendum. Private continuity is a separate opt-in follow-up, not behavioral evidence for 0.2.

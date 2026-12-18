@@ -72,7 +72,7 @@ class OpenRouterProvider:
             raise PreflightError("Choose structured or tools mode separately")
         if client.max_retries != 0 or str(client.base_url) != "https://openrouter.ai/api/v1/":
             raise PreflightError("SDK must use OpenRouter with automatic retries disabled")
-        if condition not in ("baseline", "baseline_balanced", "exploration") or (world_version != "shared-v1" and condition != "baseline"):
+        if condition not in ("baseline", "baseline_balanced", "exploration", "private_continuity") or (world_version != "shared-v1" and condition != "baseline"):
             raise PreflightError("Invalid prompt condition for world")
         if world_version not in ("rooms-v1", "shared-v1"):
             raise PreflightError("Unsupported world version")
@@ -145,6 +145,10 @@ class OpenRouterProvider:
             from terrarium.conditions import VERSIONS
             provider._profile.update(context_version=VERSIONS[condition], condition=condition,
                 adapter_version="openrouter-" + VERSIONS[condition] + "-" + mode)
+        if condition == "private_continuity":
+            from terrarium.private_continuity import ContinuityWorld
+            provider._profile["initial_state"] = ContinuityWorld.model_validate(
+                provider._profile["initial_state"]).model_dump(mode="json")
         provider._checked_at = provider._profile["checked_at"]
         if pinned_manifest is not None:
             # Requalify current rates without changing the identity of a saved run.
@@ -210,13 +214,21 @@ class OpenRouterProvider:
         if profile["rules_version"] == "shared-v1":
             from terrarium.shared_world import ACTION_TYPES
             schemas = []
-            for action_type in ACTION_TYPES:
+            action_types = ACTION_TYPES
+            if profile.get("condition") == "private_continuity":
+                from terrarium.private_continuity import UpdatePrivateRecord
+                action_types += (UpdatePrivateRecord,)
+            for action_type in action_types:
                 schema = action_type.model_json_schema()
                 schema["properties"]["kind"] = {"type": "string", "enum": [schema["properties"]["kind"]["const"]]}
                 schemas.append(schema)
             payload["messages"][0]["content"] = context["instructions"]
             payload["messages"][1]["content"] = json.dumps({key: context[key] for key in (
                 "observation", "previous_result", "recent_events")})
+            if profile.get("condition") == "private_continuity":
+                data = json.loads(payload["messages"][1]["content"])
+                data["private_record"] = context["private_record"]
+                payload["messages"][1]["content"] = json.dumps(data)
             if profile["mode"] == "structured":
                 payload["response_format"]["json_schema"]["schema"] = {
                     "type": "object", "properties": {"action": {"anyOf": schemas}},
@@ -237,6 +249,7 @@ class OpenRouterProvider:
                     "speak": "Say a short message to residents here. Arguments: text only.",
                     "read_note": "Read a note on a local floor object or an object you hold. Arguments: object_id only.",
                     "write_note": "Write or revise a note on an accessible object. Arguments: object_id and text.",
+                    "update_private_record": "Replace your private record. Arguments: text only; empty text clears it.",
                 }
                 payload["tools"] = []
                 for schema in schemas:
@@ -245,7 +258,7 @@ class OpenRouterProvider:
                     payload["tools"].append({"type": "function", "function": {
                         "name": name, "description": descriptions[name],
                         "strict": True, "parameters": schema}})
-        if profile.get("condition") in ("baseline_balanced", "exploration") and profile["mode"] == "tools":
+        if profile.get("condition") in ("baseline_balanced", "exploration", "private_continuity") and profile["mode"] == "tools":
             payload["messages"][0]["content"] = context["instructions"] + (
                 " Call exactly one provided tool using only its declared parameters."
                 " For a tool with no declared parameters use an empty JSON object."
@@ -258,6 +271,7 @@ class OpenRouterProvider:
                 "give": "Give an object you hold to another resident here.",
                 "speak": "Say a message to residents here.", "read_note": "Read an accessible object's note.",
                 "write_note": "Write or revise an accessible object's note.",
+                "update_private_record": "Replace your private record; empty text clears it.",
             }
             for tool in payload["tools"]:
                 function = tool["function"]
@@ -268,7 +282,8 @@ class OpenRouterProvider:
     def tool_names(self):
         if self._profile["rules_version"] == "shared-v1":
             from terrarium.shared_world import ACTION_TYPES
-            return tuple(t.model_fields["kind"].annotation.__args__[0] for t in ACTION_TYPES)
+            names = tuple(t.model_fields["kind"].annotation.__args__[0] for t in ACTION_TYPES)
+            return names + (("update_private_record",) if self._profile.get("condition") == "private_continuity" else ())
         return ("move", "wait")
 
     def reservation(self, request):

@@ -67,3 +67,15 @@ The user previously explicitly requested independent agent reviews. Existing rev
 Independent review identified/fixed lost local observation retention, malformed-output diagnostic crashes, resume selection mismatch and overlapping polling starvation. Preserve those regressions.
 
 Next: verify the published compact inspector image is installed; inspect completed run persistence after that restart; review and explicitly close0.2's supervised scope with documented limitations. Then propose the small0.2.1 read-only observer/evidence assessment before notebook/RAG work. Do not start a new paid batch or implement automatic story/social publication just because they appear in the roadmap.
+
+## Fresh continuation review
+
+See `docs/releases/0.2/closeout.md`: restricted target reinspection confirms idle app and completed120 evidence; local 164 Python/five Node checks pass. Status pagination metadata is present, but the restricted interface cannot establish image digest or rendered layout. Those target gates remain pending; do not declare full closeout. `docs/experiments-persistent-behavior-proposal.md` proposes a goal-directed note-to-handoff diagnostic after offline evidence assessment. No new inference, deployment or publication was started.
+
+## Private continuity accepted direction
+
+Operator confirmed the compact image digest and supplied a screenshot showing deployed desktop inspector and matching completed120 summary. This establishes desktop rendering, not interaction/mobile coverage. Supervised 0.2 scope can close with those residual UI limits recorded.
+
+User selected private continuity as the next direction. Offline foundation implemented under `shared-continuity-v1`; see checkpoint 012. It is deliberately unavailable in hosted controls pending contract qualification. No paid inference authorized. Earlier goal-directed note-to-handoff proposal is deferred: the aim is minimal support for self-developed interests and behavior, not assigned delivery goals.
+
+Private continuity hosted integration is now implemented locally, superseding the offline-only note: opt-in dashboard condition, pinned native/structured provider contracts and restart/accounting tests. Final checks: 170 Python tests and five Node tests pass; JS syntax passes. See checkpoint 012 for proposed smoke/comparison and caveats. No paid inference, external publication or deployment performed. Next operational step requires explicit publishing/deployment authorization; current installed compact image does not contain these local edits.

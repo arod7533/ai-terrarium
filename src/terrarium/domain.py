@@ -13,4 +13,7 @@ def runtime(config):
         return shared_world.SharedWorld, shared_world
     if version == "shared-v1" and config["context_version"] in ("shared-balanced-v1", "shared-explore-v1"):
         return shared_world.SharedWorld, (ExplorationRules if config["context_version"] == "shared-explore-v1" else BalancedRules)
+    if version == "shared-v1" and config["context_version"] == "shared-continuity-v1":
+        from terrarium.private_continuity import ContinuityWorld, ContinuityRules
+        return ContinuityWorld, ContinuityRules
     raise ValueError("Unsupported world/context version")

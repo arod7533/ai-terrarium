@@ -38,7 +38,7 @@ class RunSpec(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     mode: Literal["fake", "openrouter"] = "fake"
     world_version: Literal["rooms-v1", "shared-v1"] = "rooms-v1"
-    condition: Literal["baseline", "baseline_balanced", "exploration"] = "baseline"
+    condition: Literal["baseline", "baseline_balanced", "exploration", "private_continuity"] = "baseline"
     close_route: bool = False
     decisions: int = Field(default=6, ge=1, le=120)
     run_cap_microdollars: int = Field(default=100_000, ge=1000, le=2_000_000)
@@ -220,6 +220,10 @@ class Controller:
                     if spec.world_version == "shared-v1" and spec.condition != "baseline":
                         from terrarium.conditions import VERSIONS
                         provider.profile.update(context_version=VERSIONS[spec.condition], condition=spec.condition)
+                        if spec.condition == "private_continuity":
+                            from terrarium.private_continuity import ContinuityWorld
+                            provider.profile["initial_state"] = ContinuityWorld.model_validate(
+                                provider.profile["initial_state"]).model_dump(mode="json")
                 else:
                     client = client_for(read_api_key(self.secret_file))
                     provider = OpenRouterProvider.preflight(client, model=spec.model, endpoint=spec.endpoint,

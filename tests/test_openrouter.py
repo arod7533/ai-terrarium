@@ -458,3 +458,54 @@ def test_parallel_tools_disabled_only_when_advertised_and_old_profile_rejected()
     old.pop("parallel_tool_control")
     with pytest.raises(PreflightError, match="saved profile"):
         adapter(mode="tools", catalog=catalog, pinned=old)
+
+
+@pytest.mark.parametrize("mode", ["tools", "structured"])
+def test_private_continuity_hosted_contract_restart_and_isolation(tmp_path, mode):
+    from terrarium.private_continuity import ContinuityWorld
+    requests = []
+
+    def handler(request):
+        if request.method == "GET":
+            return httpx.Response(200, json=CATALOG)
+        payload = json.loads(request.content)
+        requests.append(payload)
+        reply = completion(json.dumps({"action": {"kind": "update_private_record", "text": "Watch the stone"}}))
+        if mode == "tools":
+            reply["choices"][0].update(finish_reason="tool_calls", message={"role": "assistant", "content": None,
+                "tool_calls": [{"id": "private-update", "type": "function", "function": {
+                    "name": "update_private_record", "arguments": json.dumps({"text": "Watch the stone"})}}]})
+        return httpx.Response(200, json=reply)
+
+    client = client_for("fixture-key-not-real", httpx.Client(transport=httpx.MockTransport(handler)))
+    kwargs = dict(model=MODEL, endpoint="example/fp16", mode=mode,
+                  prompt_ceiling="0.000001", completion_ceiling="0.000002",
+                  world_version="shared-v1", condition="private_continuity")
+    provider = OpenRouterProvider.preflight(client, **kwargs)
+    profile = provider.manifest()
+    assert profile["context_version"] == "shared-continuity-v1"
+    assert profile["initial_state"]["private_records"] == []
+    path = tmp_path / "private.sqlite"
+    with Store(path) as store:
+        create_provider_run(store, "private", provider, "2026-12", 100000, 50000)
+        advance_provider_run(store, "private", provider, steps=1)
+    resumed = OpenRouterProvider.preflight(client, pinned_manifest=profile, **kwargs)
+    with Store(path) as store:
+        advance_provider_run(store, "private", resumed, steps=3)
+        records = store.replay("private")
+        assert all(r["result"]["status"] == "private_record_updated" for r in records)
+        state = store.snapshot("private")["state"]
+        assert isinstance(state, ContinuityWorld)
+        assert len(state.private_records) == 3
+    data = [json.loads(r["messages"][1]["content"]) for r in requests]
+    assert [d["private_record"] for d in data[:3]] == [None] * 3
+    assert data[3]["private_record"] == {"revision": 1, "text": "Watch the stone"}
+    assert provider.reservation(requests[0]) == 4352  # Full context bound includes private text.
+    if mode == "tools":
+        tool = next(t["function"] for t in requests[0]["tools"]
+                    if t["function"]["name"] == "update_private_record")
+        assert set(tool["parameters"]["properties"]) == {"text"}
+        assert tool["parameters"]["properties"]["text"]["maxLength"] == 2000
+    else:
+        actions = requests[0]["response_format"]["json_schema"]["schema"]["properties"]["action"]["anyOf"]
+        assert any(a["properties"]["kind"]["enum"] == ["update_private_record"] for a in actions)
