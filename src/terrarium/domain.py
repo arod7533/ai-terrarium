@@ -16,4 +16,7 @@ def runtime(config):
     if version == "shared-v1" and config["context_version"] == "shared-continuity-v1":
         from terrarium.private_continuity import ContinuityWorld, ContinuityRules
         return ContinuityWorld, ContinuityRules
+    if version == "shared-v1" and config["context_version"] == "shared-memory-diagnostic-v1":
+        from terrarium.private_continuity import ContinuityWorld, MemoryDiagnosticRules
+        return ContinuityWorld, MemoryDiagnosticRules
     raise ValueError("Unsupported world/context version")

@@ -1,0 +1,17 @@
+{
+  "synthetic": true,
+  "real_model_calls": 0,
+  "decisions": 7,
+  "synthetic_cost_microdollars": 210,
+  "checks": {
+    "saved": true,
+    "other_residents_not_exposed": true,
+    "owner_exposed_after_restart": true,
+    "clear_exposed_on_next_turn": true,
+    "not_public_event_text": true,
+    "readonly_replay_equal": true,
+    "replay_no_calls": true
+  },
+  "passed": true,
+  "limitation": "Tests save/exposure plumbing, not model comprehension or spontaneous memory use."
+}

@@ -38,7 +38,7 @@ class RunSpec(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     mode: Literal["fake", "openrouter"] = "fake"
     world_version: Literal["rooms-v1", "shared-v1"] = "rooms-v1"
-    condition: Literal["baseline", "baseline_balanced", "exploration", "private_continuity"] = "baseline"
+    condition: Literal["baseline", "baseline_balanced", "exploration", "private_continuity", "memory_diagnostic"] = "baseline"
     close_route: bool = False
     decisions: int = Field(default=6, ge=1, le=120)
     run_cap_microdollars: int = Field(default=100_000, ge=1000, le=2_000_000)
@@ -52,6 +52,8 @@ class RunSpec(BaseModel):
 
     @model_validator(mode="after")
     def explicit_payment(self):
+        if self.condition == "memory_diagnostic" and (self.decisions != 4 or self.close_route):
+            raise ValueError("Memory diagnostic requires four decisions and route closure off")
         if self.world_version == "rooms-v1" and self.condition != "baseline":
             raise ValueError("Prompt conditions require the shared world")
         if self.world_version == "rooms-v1" and (self.decisions > 18 or self.close_route):
@@ -220,7 +222,7 @@ class Controller:
                     if spec.world_version == "shared-v1" and spec.condition != "baseline":
                         from terrarium.conditions import VERSIONS
                         provider.profile.update(context_version=VERSIONS[spec.condition], condition=spec.condition)
-                        if spec.condition == "private_continuity":
+                        if spec.condition in ("private_continuity", "memory_diagnostic"):
                             from terrarium.private_continuity import ContinuityWorld
                             provider.profile["initial_state"] = ContinuityWorld.model_validate(
                                 provider.profile["initial_state"]).model_dump(mode="json")

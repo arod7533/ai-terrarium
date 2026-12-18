@@ -223,3 +223,17 @@ def test_private_continuity_option_offline_restart_and_paid_gate(tmp_path):
     with TestClient(create_app(data, tmp_path / "missing")) as client:
         headers = {"X-Control-Token": (data / "control_token").read_text()}
         assert client.get(f"/api/runs/{run_id}", headers=headers).json()["decisions"] == run["decisions"]
+
+
+def test_assigned_memory_diagnostic_offline_roundtrip(tmp_path):
+    with TestClient(create_app(tmp_path / "data", tmp_path / "missing")) as client:
+        headers = {"X-Control-Token": (tmp_path / "data/control_token").read_text()}
+        body = {"world_version": "shared-v1", "condition": "memory_diagnostic", "mode": "fake", "decisions": 4}
+        assert client.post("/api/runs", headers=headers, json={**body, "decisions": 6}).status_code == 422
+        submitted = client.post("/api/runs", headers=headers, json=body)
+        assert submitted.status_code == 202
+        run = wait_for(client, headers, submitted.json()["run_id"])
+        assert run["status"] == "completed"
+        assert run["decisions"][0]["result"]["status"] == "private_record_updated"
+        assert run["decisions"][3]["result"]["text"] == "diagnostic-seed-cedar-17"
+        assert run["summary"]["model_calls"] == 0

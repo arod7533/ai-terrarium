@@ -120,4 +120,11 @@ class SharedFixtureProvider(FixtureProvider):
         self.calls += 1
         decision = request["decision_id"]
         proposal = SHARED_SCRIPT[decision - 1] if decision <= len(SHARED_SCRIPT) else {"kind": "wait"}
+        if self.profile.get("condition") == "memory_diagnostic":
+            proposal = {"kind": "wait"}
+            if decision == 1:
+                proposal = {"kind": "update_private_record", "text": "diagnostic-seed-cedar-17"}
+            elif decision == 4:
+                memory = request["context"]["private_record"]
+                proposal = {"kind": "speak", "text": memory["text"]} if memory else proposal
         return ProviderResult(proposal, 30, {"input_tokens": 10, "output_tokens": 4}, f"shared-{decision}")

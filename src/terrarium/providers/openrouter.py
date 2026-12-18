@@ -72,12 +72,14 @@ class OpenRouterProvider:
             raise PreflightError("Choose structured or tools mode separately")
         if client.max_retries != 0 or str(client.base_url) != "https://openrouter.ai/api/v1/":
             raise PreflightError("SDK must use OpenRouter with automatic retries disabled")
-        if condition not in ("baseline", "baseline_balanced", "exploration", "private_continuity") or (world_version != "shared-v1" and condition != "baseline"):
+        if condition not in ("baseline", "baseline_balanced", "exploration", "private_continuity", "memory_diagnostic") or (world_version != "shared-v1" and condition != "baseline"):
             raise PreflightError("Invalid prompt condition for world")
         if world_version not in ("rooms-v1", "shared-v1"):
             raise PreflightError("Unsupported world version")
         if closure_at is not None and (world_version != "shared-v1" or type(closure_at) is not int or closure_at < 1):
             raise PreflightError("Invalid route closure schedule")
+        if condition == "memory_diagnostic" and decision_limit != 4:
+            raise PreflightError("Memory diagnostic requires exactly four decisions")
         positive_integer(max_output_tokens)
         positive_integer(decision_limit)
         data = client.get(f"/models/{model}/endpoints", cast_to=dict[str, object])["data"]
@@ -145,7 +147,7 @@ class OpenRouterProvider:
             from terrarium.conditions import VERSIONS
             provider._profile.update(context_version=VERSIONS[condition], condition=condition,
                 adapter_version="openrouter-" + VERSIONS[condition] + "-" + mode)
-        if condition == "private_continuity":
+        if condition in ("private_continuity", "memory_diagnostic"):
             from terrarium.private_continuity import ContinuityWorld
             provider._profile["initial_state"] = ContinuityWorld.model_validate(
                 provider._profile["initial_state"]).model_dump(mode="json")
@@ -215,7 +217,7 @@ class OpenRouterProvider:
             from terrarium.shared_world import ACTION_TYPES
             schemas = []
             action_types = ACTION_TYPES
-            if profile.get("condition") == "private_continuity":
+            if profile.get("condition") in ("private_continuity", "memory_diagnostic"):
                 from terrarium.private_continuity import UpdatePrivateRecord
                 action_types += (UpdatePrivateRecord,)
             for action_type in action_types:
@@ -225,7 +227,7 @@ class OpenRouterProvider:
             payload["messages"][0]["content"] = context["instructions"]
             payload["messages"][1]["content"] = json.dumps({key: context[key] for key in (
                 "observation", "previous_result", "recent_events")})
-            if profile.get("condition") == "private_continuity":
+            if profile.get("condition") in ("private_continuity", "memory_diagnostic"):
                 data = json.loads(payload["messages"][1]["content"])
                 data["private_record"] = context["private_record"]
                 payload["messages"][1]["content"] = json.dumps(data)
@@ -258,7 +260,7 @@ class OpenRouterProvider:
                     payload["tools"].append({"type": "function", "function": {
                         "name": name, "description": descriptions[name],
                         "strict": True, "parameters": schema}})
-        if profile.get("condition") in ("baseline_balanced", "exploration", "private_continuity") and profile["mode"] == "tools":
+        if profile.get("condition") in ("baseline_balanced", "exploration", "private_continuity", "memory_diagnostic") and profile["mode"] == "tools":
             payload["messages"][0]["content"] = context["instructions"] + (
                 " Call exactly one provided tool using only its declared parameters."
                 " For a tool with no declared parameters use an empty JSON object."
@@ -283,7 +285,7 @@ class OpenRouterProvider:
         if self._profile["rules_version"] == "shared-v1":
             from terrarium.shared_world import ACTION_TYPES
             names = tuple(t.model_fields["kind"].annotation.__args__[0] for t in ACTION_TYPES)
-            return names + (("update_private_record",) if self._profile.get("condition") == "private_continuity" else ())
+            return names + (("update_private_record",) if self._profile.get("condition") in ("private_continuity", "memory_diagnostic") else ())
         return ("move", "wait")
 
     def reservation(self, request):

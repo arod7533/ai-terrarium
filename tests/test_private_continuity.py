@@ -71,3 +71,19 @@ def test_sqlite_restart_atomic_commit_and_readonly_replay(tmp_path):
     with Store(path, readonly=True) as store:
         assert store.replay("continuity") == records
     assert provider.calls == calls
+
+
+def test_assigned_diagnostic_has_no_marker_leak_on_readback():
+    from terrarium.private_continuity import MemoryDiagnosticRules
+    state = initial()
+    assert "diagnostic-seed-cedar-17" in MemoryDiagnosticRules.build_context(state)["instructions"]
+    for proposal in ({"kind": "update_private_record", "text": "diagnostic-seed-cedar-17"},
+                     {"kind": "wait"}, {"kind": "wait"}):
+        record = MemoryDiagnosticRules.resolve_decision("diagnostic", state.cursor + 1, state, None, proposal)
+        state = ContinuityWorld.model_validate(record["state_after"])
+    context = MemoryDiagnosticRules.build_context(state)
+    assert context["version"] == "shared-memory-diagnostic-v1"
+    import json
+    without_memory = {k: v for k, v in context.items() if k != "private_record"}
+    assert "diagnostic-seed-cedar-17" not in json.dumps(without_memory)
+    assert context["private_record"]["text"] == "diagnostic-seed-cedar-17"
