@@ -67,6 +67,7 @@ class SharedWorld(FrozenModel):
     events: tuple[Event, ...] = ()
     closure_at: int | None = Field(default=None, ge=1)
     route_closed: bool = False
+    energy: int = Field(default=100, ge=0)  # 1.0 Phase 1: Resource Layer
 
     @model_validator(mode="after")
     def valid_identities(self):
@@ -256,8 +257,22 @@ def resolve_turn(state: SharedWorld, proposal: object):
         witnessed = [index for index, event in enumerate(events) if resident.id in event.witnesses]
         keep.update(witnessed[-8:])
     retained = tuple(event for index, event in enumerate(events) if index in keep)
+    
+    # 1.0 Phase 1: Resource Layer - deduct energy for actions
+    energy_cost = {"moved": 1, "spoke": 1, "waited": 0}
+    energy_deducted = energy_cost.get(status, 0)
+    new_energy = max(0, state.energy - energy_deducted)
+    
+    # Check for stall condition (0 energy BEFORE the action)
+    # If agent has 0 energy and tries a non-wait action, stall them
+    if state.energy == 0 and status not in ("waited", "rejected", "invalid_output"):
+        status = "stalled"
+        reason = "No energy remaining - can only wait"
+        new_energy = 0  # No deduction if stalled
+    
     after = SharedWorld(residents=residents, objects=objects, notes=notes, feedback=feedback,
-                        events=retained, closure_at=state.closure_at, route_closed=closed, cursor=turn)
+                        events=retained, closure_at=state.closure_at, route_closed=closed, 
+                        cursor=turn, energy=new_energy)
     return after, {"decision_id": turn, "agent_id": actor.id, "status": status, "reason": reason,
                    **({"text": text} if text is not None else {})}
 

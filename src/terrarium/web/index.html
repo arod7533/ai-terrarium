@@ -8,62 +8,30 @@
 <form id="login-form"><label>Control token<input id="token" type="password" autocomplete="off" required></label><button>Unlock</button></form></section>
 <p id="message" role="status"></p>
 <div id="controls" hidden>
-<section><h2>Runner status</h2><p id="status"></p><button id="readiness" type="button">Check secret and storage · no model calls</button><pre id="readiness-result"></pre></section>
-<details id="new-run" class="panel"><summary>Start a new run</summary><div class="panel-content"><p>Starting or restarting this app never starts a run. Test runs use synthetic responses and cost no credits.</p>
+<section><h2>Runner status</h2><p id="status"></p><button id="readiness" type="button">Check secret and storage · no model calls</button></section>
+<details id="new-run" class="panel"><summary>Start a new run</summary><div class="panel-content"><p>Starting or restarting this app never starts a run. Offline tests use synthetic responses and cost no credits.</p>
 <form id="run-form">
-<label>World<select id="world"><option value="rooms-v1">0.1 · one agent, two rooms</option><option value="shared-v1">0.2 · three agents, shared objects and notes</option></select></label>
-<label>Prompt condition<select id="condition" disabled><option value="baseline">Original baseline · no assigned goal</option><option value="baseline_balanced">Balanced baseline · no assigned goal</option><option value="exploration">Exploration · curiosity motivation</option><option value="private_continuity">Exploration + private continuity · experimental</option><option value="memory_diagnostic">Memory diagnostic · assigned save/readback · 4 decisions</option><option value="generational_awareness">Generational awareness · mortality + ancestral connection</option></select></label>
-<label class="check"><input id="close-route" type="checkbox" disabled>Close the Room B–C route after decision 60 (0.2 only)</label>
+<label>Prompt condition<select id="condition"><option value="baseline">Original baseline · no assigned goal</option><option value="baseline_balanced">Balanced baseline · no assigned goal</option><option value="exploration">Exploration · curiosity motivation</option><option value="lifeboat">Lifeboat · finite energy</option><option value="private_continuity">Exploration + private continuity · experimental</option><option value="generational_awareness">Generational awareness · mortality + ancestral connection</option><option value="memory_diagnostic">Memory diagnostic · assigned save/readback · 4 decisions</option></select></label>
 <div class="fields"><label>Provider<select id="mode"><option value="fake">Offline fixture · no spending</option><option value="openrouter">OpenRouter · paid inference</option></select></label>
-<label>Decisions<input id="decisions" type="number" min="1" max="18" value="6" required></label>
+<label>Decisions<input id="decisions" type="number" min="1" max="120" value="18" required></label>
 <label>Run allowance (USD)<input id="budget" type="number" min="0.001" max="2" step="0.001" value="0.100" required></label></div>
 <div id="paid-fields" hidden>
-<p>One exact model and endpoint, no fallback. Preflight can reject unsupported routes. The shared hosted allowance is $20 per UTC accounting month; this run is capped at the amount above.</p>
-<div class="fields"><label>Model<select id="model"><option value="mistralai/mistral-small-3.2-24b-instruct">Mistral Small 3.2 · 24B</option></select></label>
-<label>Endpoint<select id="endpoint"><option value="deepinfra/fp8">DeepInfra · FP8</option></select></label>
-<label>Response mode<select id="response-mode"><option value="tools">Native tools</option><option value="structured">Structured JSON</option></select></label>
-<label>Input price ceiling (USD / million tokens)<input id="input-price" type="number" min="0" max="100" step="0.001" value="1"></label>
-<label>Output price ceiling (USD / million tokens)<input id="output-price" type="number" min="0" max="500" step="0.001" value="5"></label>
-<label>Maximum output tokens<input id="output-tokens" type="number" min="16" max="256" value="256"></label></div>
+<p>Qualified route: Mistral Small 3.2 24B via DeepInfra FP8, native tools, no fallback. The shared hosted allowance is $20 per UTC accounting month; this run is capped at the amount above.</p>
 <label class="check"><input id="authorize" type="checkbox">I authorize this bounded paid run.</label>
-<p>Reservations are conservative. Unknown billing pauses the run. Local controls cannot guarantee the provider’s invoice; keep your provider key limit in place.</p>
-</div><button id="start">Start offline test</button></form></div></details>
-<details id="observer" class="panel"><summary>Observer measurement · read-only analysis</summary><div class="panel-content">
+</div>
+<button id="start">Start offline test</button></form></div></details>
+<details id="observer" class="panel"><summary>Observer · read-only analysis of a run</summary><div class="panel-content">
 <p>Analyzes a run's committed decisions and proposes typed findings. It never affects the original run.</p>
 <div class="fields">
 <label>Run ID<input id="observer-run-id" type="text" placeholder="Select a run from the list or enter ID"></label>
 <label>Provider<select id="observer-mode"><option value="scripted">Scripted baseline · no spending</option><option value="model">OpenRouter model · bounded call</option></select></label>
-<label>Max output tokens<input id="observer-tokens" type="number" min="64" max="1024" value="512"></label>
 </div>
 <div id="observer-model-fields" hidden>
-<p>One bounded model call. Uses the same qualified model/route as live runs.</p>
+<p>One bounded model call on the qualified route.</p>
 <label class="check"><input id="observer-authorize" type="checkbox">I authorize this bounded observer call.</label>
 </div>
 <button id="run-observer" type="button">Run observer</button>
 <pre id="observer-result" hidden></pre>
-</div></details>
-<details id="memory-comparison" class="panel"><summary>Memory comparison · exploration vs continuity</summary><div class="panel-content">
-<p>Creates two new matched experiments: exploration (no memory) vs private_continuity (with notebook). Compares action patterns, note usage, and continuity claims.</p>
-<div class="fields">
-<label>Decisions<input id="memory-decisions" type="number" min="6" max="120" value="18"></label>
-<label>Max output tokens<input id="memory-tokens" type="number" min="16" max="256" value="256"></label>
-</div>
-<p>Estimated cost: ~$0.02 for 18 decisions per condition (two runs). ~$0.03 for 120 decisions per condition.</p>
-<label class="check"><input id="memory-authorize" type="checkbox">I authorize this bounded paid comparison.</label>
-<button id="run-memory-comparison" type="button">Run memory comparison</button>
-<pre id="memory-comparison-result" hidden></pre>
-</div></details>
-<details id="generational-pilot" class="panel"><summary>Generational pilot · turnover experiment</summary><div class="panel-content">
-<p>Runs multiple generations with turnover between them. Tests whether artifacts emerge and whether new agents reference ancestral evidence.</p>
-<div class="fields">
-<label>Generations<input id="pilot-generations" type="number" min="2" max="5" value="2"></label>
-<label>Decisions per generation<input id="pilot-decisions" type="number" min="18" max="120" value="120"></label>
-<label>Max output tokens<input id="pilot-tokens" type="number" min="16" max="256" value="256"></label>
-</div>
-<p>Estimated cost: ~$0.12 for 2 generations (120 decisions each). ~$0.30 for 5 generations.</p>
-<label class="check"><input id="pilot-authorize" type="checkbox">I authorize this bounded paid pilot.</label>
-<button id="run-generational-pilot" type="button">Run generational pilot</button>
-<pre id="generational-pilot-result" hidden></pre>
 </div></details>
 <div class="workspace">
 <section class="history"><h2>Runs</h2><label>Search runs<input id="run-search" type="search" placeholder="ID, condition or status"></label><div id="runs"></div><div class="pager"><button id="runs-prev" type="button">Previous</button><span id="runs-page" aria-live="polite"></span><button id="runs-next" type="button">Next</button></div><p class="muted">Select a run to inspect. Restarting never resumes it.</p></section>
@@ -77,5 +45,5 @@
 <details><summary>Run configuration and raw summary</summary><pre id="summary"></pre></details><details><summary>Output diagnostics</summary><pre id="diagnostics"></pre></details><details><summary>Saved attempts and routing evidence</summary><pre id="attempts"></pre></details>
 </section><section id="inspection-empty"><h2>Select a run</h2><p>Choose a run on the left to see its progress, outcomes and decisions.</p></section>
 </div>
-</div><footer>Versioned worlds · private operator controls · experimental 0.2</footer>
+</div><footer>Versioned worlds · private operator controls · experimental</footer>
 </main></body></html>

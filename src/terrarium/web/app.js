@@ -12,6 +12,9 @@ let refreshPending = 0;
 let inspectionGeneration = 0;
 let searchTimer;
 
+// Qualified live route used by paid runs and observer model calls.
+const LIVE_ROUTE = {model: "mistralai/mistral-small-3.2-24b-instruct", endpoint: "deepinfra/fp8"};
+
 // Copy button helper for JSON pre elements
 function addCopyButtons() {
   document.querySelectorAll("pre").forEach(pre => {
@@ -55,7 +58,7 @@ function addCopyButtons() {
 
 const RUN_PAGE_SIZE = 8;
 const EVENT_PAGE_SIZE = 15;
-const conditionName = value => ({baseline: "Original baseline", baseline_balanced: "Balanced baseline", exploration: "Exploration", private_continuity: "Exploration + private continuity", memory_diagnostic: "Memory diagnostic (assigned task)"}[value] || value);
+const conditionName = value => ({baseline: "Original baseline", baseline_balanced: "Balanced baseline", exploration: "Exploration", private_continuity: "Exploration + private continuity", memory_diagnostic: "Memory diagnostic (assigned task)", generational_awareness: "Generational awareness", lifeboat: "Lifeboat (finite energy)"}[value] || value);
 const usd = micro => `$${((micro || 0) / 1e6).toFixed(6)}`;
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -203,30 +206,24 @@ $("login-form").addEventListener("submit", async event => {
   try { await refresh(); sessionStorage.setItem("terrarium-control-token", token); $("token").value = ""; message(""); }
   catch (error) { message(error.message); }
 });
-$("world").addEventListener("change", () => {
-  const shared = $("world").value === "shared-v1";
-  $("decisions").max = shared ? "120" : "18";
-  $("decisions").value = shared ? "18" : "6";
-  $("close-route").disabled = !shared;
-  $("condition").disabled = !shared;
-  if (!shared) $("condition").value = "baseline";
-  if (!shared) $("close-route").checked = false;
-});
 $("mode").addEventListener("change", () => {
   const paid = $("mode").value === "openrouter";
   $("paid-fields").hidden = !paid; $("start").textContent = paid ? "Start authorized paid run" : "Start offline test";
 });
 $("readiness").addEventListener("click", async () => {
-  try { $("readiness-result").textContent = JSON.stringify(await api("/api/readiness", {}), null, 2); addCopyButtons(); }
+  try {
+    const result = await api("/api/readiness", {});
+    message(`Readiness: ${result.check}${result.storage_writable ? " · storage writable" : ""}${result.secret_file_readable ? " · secret readable" : ""}. No model calls.`);
+  }
   catch (error) { message(error.message); }
 });
 $("run-form").addEventListener("submit", async event => {
   event.preventDefault();
-  const body = {condition: $("condition").value, world_version: $("world").value, close_route: $("close-route").checked, mode: $("mode").value, decisions: Number($("decisions").value),
-    run_cap_microdollars: Math.round(Number($("budget").value) * 1e6), model: $("model").value.trim(),
-    endpoint: $("endpoint").value.trim(), response_mode: $("response-mode").value,
-    prompt_ceiling_per_million: Number($("input-price").value), completion_ceiling_per_million: Number($("output-price").value),
-    max_output_tokens: Number($("output-tokens").value), authorize_paid: $("authorize").checked};
+  const body = {condition: $("condition").value, world_version: "shared-v1", close_route: false, mode: $("mode").value,
+    decisions: Number($("decisions").value), run_cap_microdollars: Math.round(Number($("budget").value) * 1e6),
+    model: LIVE_ROUTE.model, endpoint: LIVE_ROUTE.endpoint, response_mode: "tools",
+    prompt_ceiling_per_million: 1, completion_ceiling_per_million: 5,
+    max_output_tokens: 256, authorize_paid: $("authorize").checked};
   try { const run = await api("/api/runs", body); selected = run.run_id; $("new-run").open = false; $("authorize").checked = false; message("Run submitted."); await refresh(); }
   catch (error) { message(error.message); }
 });
@@ -261,8 +258,8 @@ $("run-observer").addEventListener("click", async () => {
   $("observer-result").hidden = true;
   message("Observer running…");
   try {
-    const body = {run_id: runId, use_model: useModel, max_output_tokens: Number($("observer-tokens").value),
-      model: "mistralai/mistral-small-3.2-24b-instruct", endpoint: "deepinfra/fp8", authorize_paid: $("observer-authorize").checked};
+    const body = {run_id: runId, use_model: useModel, max_output_tokens: 512,
+      model: LIVE_ROUTE.model, endpoint: LIVE_ROUTE.endpoint, authorize_paid: $("observer-authorize").checked};
     const result = await api("/api/observer", body);
     $("observer-result").textContent = JSON.stringify(result, null, 2);
     $("observer-result").hidden = false;
@@ -272,48 +269,6 @@ $("run-observer").addEventListener("click", async () => {
   finally {
     $("run-observer").disabled = false;
     $("run-observer").textContent = "Run observer";
-  }
-});
-$("run-memory-comparison").addEventListener("click", async () => {
-  if (!$("memory-authorize").checked) { message("Authorize the memory comparison first."); return; }
-  $("run-memory-comparison").disabled = true;
-  $("run-memory-comparison").textContent = "Running comparison…";
-  $("memory-comparison-result").hidden = true;
-  message("Memory comparison running… this may take several minutes.");
-  try {
-    const body = {decisions: Number($("memory-decisions").value), max_output_tokens: Number($("memory-tokens").value),
-      model: "mistralai/mistral-small-3.2-24b-instruct", endpoint: "deepinfra/fp8", authorize_paid: true};
-    const result = await api("/api/memory-comparison", body);
-    $("memory-comparison-result").textContent = JSON.stringify(result, null, 2);
-    $("memory-comparison-result").hidden = false;
-    addCopyButtons();
-    message("Memory comparison completed.");
-  } catch (error) { message(error.message); }
-  finally {
-    $("run-memory-comparison").disabled = false;
-    $("run-memory-comparison").textContent = "Run memory comparison";
-  }
-});
-$("run-generational-pilot").addEventListener("click", async () => {
-  if (!$("pilot-authorize").checked) { message("Authorize the generational pilot first."); return; }
-  $("run-generational-pilot").disabled = true;
-  $("run-generational-pilot").textContent = "Running pilot…";
-  $("generational-pilot-result").hidden = true;
-  message("Generational pilot running… this may take several minutes.");
-  try {
-    const body = {generations: Number($("pilot-generations").value),
-      decisions_per_generation: Number($("pilot-decisions").value),
-      max_output_tokens: Number($("pilot-tokens").value),
-      model: "mistralai/mistral-small-3.2-24b-instruct", endpoint: "deepinfra/fp8", authorize_paid: true};
-    const result = await api("/api/generational-pilot", body);
-    $("generational-pilot-result").textContent = JSON.stringify(result, null, 2);
-    $("generational-pilot-result").hidden = false;
-    addCopyButtons();
-    message("Generational pilot completed.");
-  } catch (error) { message(error.message); }
-  finally {
-    $("run-generational-pilot").disabled = false;
-    $("run-generational-pilot").textContent = "Run generational pilot";
   }
 });
 if (token) refresh().catch(error => message(error.message));

@@ -1,7 +1,7 @@
 """Explicit version dispatch; old run histories retain their original world rules."""
 
 from terrarium import decisions, shared_world
-from terrarium.conditions import BalancedRules, ExplorationRules, MemoryOffRules, MemoryOnRules, GenerationalAwarenessRules
+from terrarium.conditions import BalancedRules, ExplorationRules, MemoryOffRules, MemoryOnRules, GenerationalAwarenessRules, LifeboatRules
 from terrarium.world import WorldState
 
 
@@ -26,4 +26,6 @@ def runtime(config):
         return ContinuityWorld, MemoryOnRules
     if version == "shared-v1" and config["context_version"] == "shared-generational-v1":
         return shared_world.SharedWorld, GenerationalAwarenessRules
+    if version == "shared-v1" and config["context_version"] == "shared-lifeboat-v1":
+        return shared_world.SharedWorld, LifeboatRules
     raise ValueError("Unsupported world/context version")

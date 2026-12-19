@@ -43,7 +43,7 @@ class RunSpec(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     mode: Literal["fake", "openrouter"] = "fake"
     world_version: Literal["rooms-v1", "shared-v1"] = "rooms-v1"
-    condition: Literal["baseline", "baseline_balanced", "exploration", "private_continuity", "memory_diagnostic", "generational_awareness"] = "baseline"
+    condition: Literal["baseline", "baseline_balanced", "exploration", "private_continuity", "memory_diagnostic", "generational_awareness", "lifeboat"] = "baseline"
     close_route: bool = False
     decisions: int = Field(default=6, ge=1, le=120)
     run_cap_microdollars: int = Field(default=100_000, ge=1000, le=2_000_000)
@@ -82,39 +82,6 @@ class ObserverSpec(BaseModel):
     def validate_model_settings(self):
         if self.use_model and (not self.authorize_paid or not self.model.strip() or not self.endpoint.strip()):
             raise ValueError("Model observer requires authorization, model ID and endpoint")
-        return self
-
-
-class MemoryComparisonSpec(BaseModel):
-    """Specification for memory comparison runs."""
-    model_config = ConfigDict(extra="forbid", strict=True)
-    decisions: int = Field(default=18, ge=6, le=120)
-    model: str = Field(default="mistralai/mistral-small-3.2-24b-instruct", max_length=160)
-    endpoint: str = Field(default="deepinfra/fp8", max_length=160)
-    max_output_tokens: int = Field(default=256, ge=16, le=256)
-    authorize_paid: bool = False
-
-    @model_validator(mode="after")
-    def validate_payment(self):
-        if not self.authorize_paid:
-            raise ValueError("Memory comparison requires paid authorization")
-        return self
-
-
-class GenerationalPilotSpec(BaseModel):
-    """Specification for generational turnover pilot."""
-    model_config = ConfigDict(extra="forbid", strict=True)
-    generations: int = Field(default=2, ge=2, le=5)
-    decisions_per_generation: int = Field(default=120, ge=18, le=120)
-    model: str = Field(default="mistralai/mistral-small-3.2-24b-instruct", max_length=160)
-    endpoint: str = Field(default="deepinfra/fp8", max_length=160)
-    max_output_tokens: int = Field(default=256, ge=16, le=256)
-    authorize_paid: bool = False
-
-    @model_validator(mode="after")
-    def validate_payment(self):
-        if not self.authorize_paid:
-            raise ValueError("Generational pilot requires paid authorization")
         return self
 
 
@@ -288,200 +255,6 @@ class Controller:
             raise HTTPException(409, str(error)) from None
         except Exception as error:
             raise HTTPException(502, f"Observer stopped ({type(error).__name__})") from None
-        finally:
-            try:
-                if client:
-                    client.close()
-            finally:
-                self.busy.release()
-
-    def memory_comparison(self, spec: MemoryComparisonSpec):
-        """Run matched memory comparison: exploration vs private_continuity.
-
-        This makes two bounded model calls and compares the results.
-        """
-        if not self.busy.acquire(blocking=False):
-            raise HTTPException(409, "Wait for the active run before comparing")
-        client = None
-        try:
-            client = client_for(read_api_key(self.secret_file))
-
-            # Run exploration condition (no memory)
-            exploration_provider = OpenRouterProvider.preflight(
-                client,
-                model=spec.model,
-                endpoint=spec.endpoint,
-                mode="tools",
-                prompt_ceiling="1.0",
-                completion_ceiling="5.0",
-                max_output_tokens=spec.max_output_tokens,
-                decision_limit=spec.decisions,
-                world_version="shared-v1",
-                condition="exploration",
-            )
-            with Store(self.database) as store:
-                exploration_run_id = f"exploration-{uuid4()}"
-                create_provider_run(store, exploration_run_id, exploration_provider,
-                                    datetime.now(timezone.utc).strftime("%Y-%m"),
-                                    MONTHLY_CAP, spec.decisions * 10000)
-                exploration_records = advance_provider_run(store, exploration_run_id, exploration_provider, steps=spec.decisions)
-
-            # Run private_continuity condition (with memory)
-            continuity_provider = OpenRouterProvider.preflight(
-                client,
-                model=spec.model,
-                endpoint=spec.endpoint,
-                mode="tools",
-                prompt_ceiling="1.0",
-                completion_ceiling="5.0",
-                max_output_tokens=spec.max_output_tokens,
-                decision_limit=spec.decisions,
-                world_version="shared-v1",
-                condition="private_continuity",
-            )
-            with Store(self.database) as store:
-                continuity_run_id = f"continuity-{uuid4()}"
-                create_provider_run(store, continuity_run_id, continuity_provider,
-                                    datetime.now(timezone.utc).strftime("%Y-%m"),
-                                    MONTHLY_CAP, spec.decisions * 10000)
-                continuity_records = advance_provider_run(store, continuity_run_id, continuity_provider, steps=spec.decisions)
-
-            # Analyze comparison
-            from terrarium.memory_metrics import compare_runs
-            comparison = compare_runs(continuity_records, exploration_records)
-
-            # Calculate costs
-            continuity_cost = sum(r.get("inference_cost_microdollars", 0) for r in continuity_records)
-            exploration_cost = sum(r.get("inference_cost_microdollars", 0) for r in exploration_records)
-
-            return {
-                "comparison": "private_continuity vs exploration",
-                "decisions": spec.decisions,
-                "run_ids": {"continuity": continuity_run_id, "exploration": exploration_run_id},
-                "cost_microdollars": {
-                    "continuity": continuity_cost,
-                    "exploration": exploration_cost,
-                    "total": continuity_cost + exploration_cost,
-                },
-                "continuity": {
-                    "counts": comparison["memory_on"]["counts"],
-                    "continuity_claims": comparison["memory_on"]["continuity_claims"],
-                    "object_tracking": comparison["memory_on"]["object_tracking"],
-                    "social_references": comparison["memory_on"]["social_references"],
-                },
-                "exploration": {
-                    "counts": comparison["memory_off"]["counts"],
-                    "continuity_claims": comparison["memory_off"]["continuity_claims"],
-                    "object_tracking": comparison["memory_off"]["object_tracking"],
-                    "social_references": comparison["memory_off"]["social_references"],
-                },
-                "differences": comparison["differences"],
-            }
-        except HTTPException:
-            raise
-        except (ValueError, Paused, ReadinessError) as error:
-            raise HTTPException(409, str(error)) from None
-        except Exception as error:
-            raise HTTPException(502, f"Memory comparison stopped ({type(error).__name__})") from None
-        finally:
-            try:
-                if client:
-                    client.close()
-            finally:
-                self.busy.release()
-
-    def generational_pilot(self, spec: GenerationalPilotSpec):
-        """Run generational turnover pilot.
-
-        Executes multiple generations with turnover between them.
-        Measures artifacts, transmission, and costs.
-        """
-        if not self.busy.acquire(blocking=False):
-            raise HTTPException(409, "Wait for the active run before starting pilot")
-        client = None
-        try:
-            client = client_for(read_api_key(self.secret_file))
-
-            from terrarium.generations import generational_turnover, measure_transmission
-            from terrarium.private_continuity import ContinuityWorld
-
-            generation_results = []
-            total_cost = 0
-            artifacts_by_generation = []
-
-            for gen in range(1, spec.generations + 1):
-                run_id = f"gen{gen}-{uuid4()}"
-
-                # Run this generation
-                provider = OpenRouterProvider.preflight(
-                    client,
-                    model=spec.model,
-                    endpoint=spec.endpoint,
-                    mode="tools",
-                    prompt_ceiling="1.0",
-                    completion_ceiling="5.0",
-                    max_output_tokens=spec.max_output_tokens,
-                    decision_limit=spec.decisions_per_generation,
-                    world_version="shared-v1",
-                    condition="private_continuity",
-                )
-
-                with Store(self.database) as store:
-                    create_provider_run(store, run_id, provider,
-                                        datetime.now(timezone.utc).strftime("%Y-%m"),
-                                        MONTHLY_CAP, spec.decisions_per_generation * 10000)
-                    records = advance_provider_run(store, run_id, provider,
-                                                   steps=spec.decisions_per_generation)
-
-                # Extract artifacts from this generation
-                gen_artifacts = []
-                for record in records:
-                    result = record.get("result", {})
-                    if result.get("status") == "wrote_note":
-                        gen_artifacts.append({
-                            "type": "note",
-                            "object_id": result.get("object_id"),
-                            "text": result.get("text"),
-                            "author": record.get("agent_id"),
-                            "generation": gen,
-                        })
-                artifacts_by_generation.append(gen_artifacts)
-
-                # Calculate cost
-                gen_cost = sum(r.get("inference_cost_microdollars", 0) for r in records)
-                total_cost += gen_cost
-
-                generation_results.append({
-                    "generation": gen,
-                    "run_id": run_id,
-                    "decisions": len(records),
-                    "cost_microdollars": gen_cost,
-                    "artifacts_created": len(gen_artifacts),
-                })
-
-                # Execute turnover if not the last generation
-                if gen < spec.generations:
-                    with Store(self.database) as store:
-                        state = store.snapshot(run_id)["state"]
-                        if not isinstance(state, ContinuityWorld):
-                            state = ContinuityWorld.model_validate(state.model_dump())
-                        state_after, boundary = generational_turnover(state, gen + 1)
-
-            return {
-                "pilot": "generational-turnover",
-                "generations": spec.generations,
-                "decisions_per_generation": spec.decisions_per_generation,
-                "generation_results": generation_results,
-                "artifacts_by_generation": artifacts_by_generation,
-                "total_cost_microdollars": total_cost,
-                "total_cost_usd": total_cost / 1_000_000,
-            }
-        except HTTPException:
-            raise
-        except (ValueError, Paused, ReadinessError) as error:
-            raise HTTPException(409, str(error)) from None
-        except Exception as error:
-            raise HTTPException(502, f"Generational pilot stopped ({type(error).__name__})") from None
         finally:
             try:
                 if client:
@@ -666,25 +439,6 @@ def create_app(data_dir="/data", secret_file="/run/secrets/openrouter_api_key"):
         Set use_model=true and authorize_paid=true to call a real model.
         """
         return app.state.control.observe(spec)
-
-    @app.post("/api/memory-comparison", dependencies=[Depends(authenticated)])
-    def memory_comparison(spec: MemoryComparisonSpec):
-        """Run matched memory comparison: exploration vs private_continuity.
-
-        Makes two bounded model calls and compares the results.
-        Requires paid authorization.
-        """
-        return app.state.control.memory_comparison(spec)
-
-    @app.post("/api/generational-pilot", dependencies=[Depends(authenticated)])
-    def generational_pilot(spec: GenerationalPilotSpec):
-        """Run generational turnover pilot.
-
-        Executes multiple generations with turnover between them.
-        Measures artifacts, transmission, and costs.
-        Requires paid authorization.
-        """
-        return app.state.control.generational_pilot(spec)
 
     return app
 
