@@ -16,6 +16,13 @@ from terrarium.observer.eval_set import (
     get_all_eval_cases,
 )
 from terrarium.observer.eval_runner import run_full_evaluation, compare_to_baseline
+from terrarium.observer.provider import (
+    ObserverProvider,
+    ScriptedObserverProvider,
+    OpenRouterObserverProvider,
+    ObserverFindingProposal,
+    ObserverResponse,
+)
 
 __all__ = [
     "run_observer",
@@ -36,4 +43,9 @@ __all__ = [
     "get_all_eval_cases",
     "run_full_evaluation",
     "compare_to_baseline",
+    "ObserverProvider",
+    "ScriptedObserverProvider",
+    "OpenRouterObserverProvider",
+    "ObserverFindingProposal",
+    "ObserverResponse",
 ]

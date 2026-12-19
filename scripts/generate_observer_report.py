@@ -3,6 +3,9 @@
 Runs the observer on the SHARED_SCRIPT fixture and produces a report
 with metrics comparing observer output to the deterministic baseline.
 
+Uses the scripted observer provider by default. For live model measurement,
+pass an OpenRouterObserverProvider (requires separate authorization).
+
 Usage:
     UV_CACHE_DIR=/tmp/terrarium-uv-cache uv run python scripts/generate_observer_report.py
 """
@@ -14,7 +17,7 @@ from pathlib import Path
 from terrarium.fixtures import SharedFixtureProvider
 from terrarium.persistence import Store
 from terrarium.provider_loop import create_provider_run, advance_provider_run
-from terrarium.observer import run_full_evaluation
+from terrarium.observer import run_full_evaluation, ScriptedObserverProvider
 
 
 def main():
@@ -27,13 +30,15 @@ def main():
         )
         records = advance_provider_run(store, "observer-report", provider)
 
-    # Run full evaluation
-    result = run_full_evaluation("observer-report", records)
+    # Run full evaluation with scripted observer provider
+    observer_provider = ScriptedObserverProvider()
+    result = run_full_evaluation("observer-report", records, provider=observer_provider)
 
     # Extract key metrics
     report = {
         "run_id": result["run_id"],
         "fixture": "SHARED_SCRIPT (18 decisions)",
+        "observer_provider": observer_provider.manifest(),
         "deterministic_summary": {
             "transfers": result["deterministic_summary"]["counts"]["transfers"],
             "claims": result["deterministic_summary"]["counts"]["claims"],
@@ -56,7 +61,7 @@ def main():
             "observer_counts": result["baseline_comparison"]["observer_counts"],
             "match": result["baseline_comparison"]["match"],
         },
-        "note": "Scripted fixture run; no model inference. Observer propose_findings is a stub. "
+        "note": "Scripted fixture run with scripted observer provider; no model inference. "
         "Live provider measurement requires separate authorization.",
     }
 

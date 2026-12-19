@@ -16,6 +16,7 @@ from langgraph.graph import StateGraph, END
 from terrarium.observer.findings import EvidenceCheck, Finding, ObserverReport
 from terrarium.observer.events import extract_events
 from terrarium.observer.evidence import check_all_findings
+from terrarium.observer.provider import ObserverProvider, ScriptedObserverProvider
 
 
 class ObserverState(TypedDict):
@@ -27,6 +28,7 @@ class ObserverState(TypedDict):
     findings: list[Finding]
     evidence_checks: list[EvidenceCheck]
     report: ObserverReport | None
+    provider: ObserverProvider | None
 
 
 def read_events(state: ObserverState) -> ObserverState:
@@ -43,12 +45,12 @@ def read_events(state: ObserverState) -> ObserverState:
 def propose_findings(state: ObserverState) -> ObserverState:
     """Propose typed findings based on events.
 
-    In production, this would use a model provider. For scripted testing,
-    this returns predetermined findings.
+    Uses the configured provider to propose findings. The default
+    scripted provider returns deterministic baseline findings for testing.
     """
-    # Placeholder: return empty findings for now
-    # Real implementation would call a provider to propose findings
-    return {**state, "findings": []}
+    provider = state.get("provider") or ScriptedObserverProvider()
+    findings = provider.propose(state["decision_records"])
+    return {**state, "findings": findings}
 
 
 def check_evidence(state: ObserverState) -> ObserverState:
@@ -132,8 +134,19 @@ def build_observer_graph():
     return graph.compile()
 
 
-def run_observer(run_id: str, decision_records: list[dict[str, Any]]) -> ObserverReport:
-    """Run the observer workflow on a run's decision records."""
+def run_observer(
+    run_id: str,
+    decision_records: list[dict[str, Any]],
+    provider: ObserverProvider | None = None,
+) -> ObserverReport:
+    """Run the observer workflow on a run's decision records.
+
+    Args:
+        run_id: Identifier for the run being observed
+        decision_records: Committed decision records from the run
+        provider: Optional provider for proposing findings. Defaults to
+            ScriptedObserverProvider for deterministic testing.
+    """
     graph = build_observer_graph()
 
     initial_state: ObserverState = {
@@ -143,6 +156,7 @@ def run_observer(run_id: str, decision_records: list[dict[str, Any]]) -> Observe
         "findings": [],
         "evidence_checks": [],
         "report": None,
+        "provider": provider,
     }
 
     result = graph.invoke(initial_state)

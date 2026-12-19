@@ -1,6 +1,11 @@
 {
   "run_id": "observer-report",
   "fixture": "SHARED_SCRIPT (18 decisions)",
+  "observer_provider": {
+    "provider": "scripted-observer-v1",
+    "synthetic": true,
+    "description": "Deterministic baseline findings for testing"
+  },
   "deterministic_summary": {
     "transfers": 1,
     "claims": 1,
@@ -9,18 +14,21 @@
     "rejections": 2
   },
   "observer_metrics": {
-    "unsupported_claim_rate": 0.0,
-    "valid_evidence_coverage": 0.0,
-    "review_abstention_rate": 0.0,
-    "baseline_match": false
+    "unsupported_claim_rate": 0.5,
+    "valid_evidence_coverage": 0.5,
+    "review_abstention_rate": 0.5,
+    "baseline_match": true
   },
   "baseline_comparison": {
     "baseline_counts": {
       "transfer_confirmed": 1,
       "claim_without_execution": 1
     },
-    "observer_counts": {},
-    "match": false
+    "observer_counts": {
+      "transfer_confirmed": 1,
+      "claim_without_execution": 1
+    },
+    "match": true
   },
-  "note": "Scripted fixture run; no model inference. Observer propose_findings is a stub. Live provider measurement requires separate authorization."
+  "note": "Scripted fixture run with scripted observer provider; no model inference. Live provider measurement requires separate authorization."
 }

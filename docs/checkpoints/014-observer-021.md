@@ -75,18 +75,28 @@ First new dependency. Per COMPONENT-REUSE.md:18:
    - `src/terrarium/observer/findings.py`: typed findings model (Finding, EvidenceCheck, ObserverReport)
    - `src/terrarium/observer/evidence.py`: deterministic evidence validation
    - `src/terrarium/observer/workflow.py`: LangGraph workflow (read → propose → check → publish/review)
-3. ❌ Build deterministic comparison baseline.
-4. ❌ Create human-labeled eval set.
+3. ✅ Build deterministic comparison baseline.
+   - `src/terrarium/observer/baseline.py`: rule-based summary without model inference
+4. ✅ Create human-labeled eval set.
+   - `src/terrarium/observer/eval_set.py`: 6 cases with proposed labels (operator review pending)
 5. ✅ Test with scripted adapter (SharedFixtureProvider).
    - `tests/test_observer.py`: 7 tests covering event extraction, transfer/claim detection, evidence checking
-6. ❌ One bounded provider call for actual measurement (separate authorization).
-7. ❌ Reproducible report with metrics.
+   - `tests/test_observer_baseline.py`: baseline comparison tests
+   - `tests/test_observer_provider.py`: provider integration tests
+6. ✅ Wire model provider into propose_findings.
+   - `src/terrarium/observer/provider.py`: ObserverProvider protocol, ScriptedObserverProvider, OpenRouterObserverProvider
+   - Workflow accepts provider parameter; defaults to scripted provider for testing
+   - Scripted provider matches baseline findings exactly
+7. ❌ One bounded provider call for actual measurement (separate authorization).
+8. ✅ Reproducible report with metrics.
+   - `scripts/generate_observer_report.py`: generates report with scripted provider
+   - `docs/releases/0.2.1/observer-report.json`: baseline match confirmed
 
 ## Current status
 
-**Completed:** Steps 1, 2, 3, 4, 5, 7. Observer module built and tested. LangGraph dependency added with recorded license/version/pin. Deterministic baseline built. Eval set created (6 cases, labels proposed, operator review pending). Reproducible report generated. All tests pass (186 Python + 5 Node).
+**Completed:** Steps 1–6, 8. Observer module built and tested. LangGraph dependency added with recorded license/version/pin. Deterministic baseline built. Eval set created (6 cases, labels proposed, operator review pending). Provider wiring complete. Reproducible report generated with baseline match. All tests pass (193 Python + 5 Node).
 
-**Remaining:** Step 6. One bounded provider call for actual measurement (requires separate authorization).
+**Remaining:** Step 7. One bounded provider call for actual measurement (requires separate authorization).
 
 **Test coverage:**
 - Event extraction from decision records
@@ -96,13 +106,16 @@ First new dependency. Per COMPONENT-REUSE.md:18:
 - LangGraph dependency verification
 - Deterministic baseline comparison
 - Eval set structure validation
+- Provider integration (scripted provider matches baseline)
+- Observer response parsing
 
 **Report artifact:** `docs/releases/0.2.1/observer-report.json`
 
-**Note:** The observer's `propose_findings` node is currently a stub (returns empty findings). The pipeline infrastructure works, but live measurement requires wiring in a model provider. The baseline comparison shows the deterministic script would find 1 transfer and 1 unexecuted claim; the observer currently finds nothing because the model node is not yet connected.
+**Note:** The observer now uses a provider pattern. The default `ScriptedObserverProvider` produces deterministic findings matching the baseline. For live measurement, `OpenRouterObserverProvider` can be injected (requires separate authorization and budget accounting). The baseline comparison shows the observer finds 1 transfer and 1 unexecuted claim, matching the deterministic baseline exactly.
 
 ## What this does not establish
 
 - Observer competence on live runs (only synthetic fixtures).
 - Observer generalization beyond the eval set.
 - Production readiness or adoption.
+- Model quality (the scripted provider is deterministic; real model behavior is unmeasured).

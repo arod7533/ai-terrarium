@@ -16,6 +16,7 @@ from terrarium.observer.workflow import run_observer
 from terrarium.observer.baseline import deterministic_summary, baseline_findings
 from terrarium.observer.eval_set import EvalCase, get_all_eval_cases
 from terrarium.observer.findings import ObserverReport
+from terrarium.observer.provider import ObserverProvider, ScriptedObserverProvider
 
 
 def compare_to_baseline(
@@ -94,13 +95,20 @@ def evaluate_against_eval_set(
 def run_full_evaluation(
     run_id: str,
     decision_records: list[dict[str, Any]],
+    provider: ObserverProvider | None = None,
 ) -> dict[str, Any]:
     """Run the full evaluation: observer + baseline + eval set comparison.
+
+    Args:
+        run_id: Identifier for the run being observed
+        decision_records: Committed decision records from the run
+        provider: Optional provider for proposing findings. Defaults to
+            ScriptedObserverProvider for deterministic testing.
 
     Returns complete evaluation results with metrics.
     """
     # Run observer
-    observer_report = run_observer(run_id, decision_records)
+    observer_report = run_observer(run_id, decision_records, provider=provider)
 
     # Compare to baseline
     baseline_comparison = compare_to_baseline(observer_report, decision_records)
