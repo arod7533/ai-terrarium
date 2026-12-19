@@ -237,3 +237,17 @@ def test_assigned_memory_diagnostic_offline_roundtrip(tmp_path):
         assert run["decisions"][0]["result"]["status"] == "private_record_updated"
         assert run["decisions"][3]["result"]["text"] == "diagnostic-seed-cedar-17"
         assert run["summary"]["model_calls"] == 0
+
+
+def test_clear_world_offline_condition_has_legible_context(tmp_path):
+    with TestClient(create_app(tmp_path / "data", tmp_path / "missing")) as client:
+        headers = {"X-Control-Token": (tmp_path / "data/control_token").read_text()}
+        submitted = client.post("/api/runs", headers=headers, json={"world_version": "shared-v1",
+            "condition": "clear_world", "mode": "fake", "decisions": 6})
+        assert submitted.status_code == 202
+        run = wait_for(client, headers, submitted.json()["run_id"])
+        assert run["status"] == "completed"
+        context = run["decisions"][0]["context"]
+        assert context["version"] == "shared-clear-world-v1"
+        assert "satiety" in context["observation"] and "inventory" in context["observation"]
+        assert run["summary"]["model_calls"] == 0

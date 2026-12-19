@@ -88,3 +88,13 @@ Null results are valid. Do not force artifacts. Paid runs require explicit autho
 ---
 
 **Last updated:** December 19, 2026 — after two food runs; scarcity works, action is missing
+
+## Review correction — December 19
+
+See [project status review](reviews/2026-12-19-project-status-review.md), based on fresh restricted inspection. The latest scarcity run had **zero immediate legal rescue opportunities** (acting resident holding food co-located with a starving recipient). All residents already started together; route closure was off. Some food offers contradict inventory. Thus zero gives does not isolate incentive failure. Recommended next work is offline opportunity/grounding measurement and world-version compatibility checks before another paid batch or cooperation reward. Existing memory/turnover null results are scoped observations, not proof that those mechanisms cannot matter. Current local validation: 243 Python/five Node tests pass.
+
+A [minimal world repair plan](MINIMAL-WORLD-PLAN.md) now proposes staged work: version/evidence boundaries, clearer observations, isolated private continuity, then a separately tested renewable-food/mobile-hunger variant. Existing authored objects are the first creative surface. No cooperation rewards or additional inference authorized by the plan.
+
+## Local clear-world implementation
+
+The first repair stage is implemented locally: distinct clear-world context, explicit satiety/inventory/floor objects/visible local hunger, automatic-eating instructions, conservative hosted rules-fingerprint resume guard and deterministic food-opportunity counts. Current and historical menu choices are grouped. Physics unchanged; renewable food and memory composition remain separate future gates. Historical hosted runs without matching rules identity cannot resume, but remain inspectable. Not published or deployed.

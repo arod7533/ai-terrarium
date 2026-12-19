@@ -72,7 +72,7 @@ class OpenRouterProvider:
             raise PreflightError("Choose structured or tools mode separately")
         if client.max_retries != 0 or str(client.base_url) != "https://openrouter.ai/api/v1/":
             raise PreflightError("SDK must use OpenRouter with automatic retries disabled")
-        if condition not in ("baseline", "baseline_balanced", "exploration", "private_continuity", "memory_diagnostic", "memory_on", "memory_off", "generational_awareness", "lifeboat") or (world_version != "shared-v1" and condition != "baseline"):
+        if condition not in ("clear_world", "baseline", "baseline_balanced", "exploration", "private_continuity", "memory_diagnostic", "memory_on", "memory_off", "generational_awareness", "lifeboat") or (world_version != "shared-v1" and condition != "baseline"):
             raise PreflightError("Invalid prompt condition for world")
         if world_version not in ("rooms-v1", "shared-v1"):
             raise PreflightError("Unsupported world version")
@@ -151,6 +151,9 @@ class OpenRouterProvider:
             from terrarium.private_continuity import ContinuityWorld
             provider._profile["initial_state"] = ContinuityWorld.model_validate(
                 provider._profile["initial_state"]).model_dump(mode="json")
+        if world_version == "shared-v1":
+            from terrarium.rules_identity import rules_fingerprint
+            provider._profile["rules_fingerprint"] = rules_fingerprint()
         provider._checked_at = provider._profile["checked_at"]
         if pinned_manifest is not None:
             # Requalify current rates without changing the identity of a saved run.

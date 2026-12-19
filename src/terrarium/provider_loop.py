@@ -18,6 +18,8 @@ def advance_provider_run(store, run_id, provider: Provider, steps=18, fault=lamb
     config = json.loads(store._run(run_id)["manifest"])
     if config != provider.manifest():
         raise ValueError("Run configuration differs from provider runtime")
+    from terrarium.rules_identity import verify_rules
+    verify_rules(config)
     _, rules = runtime(config)
     ledger = InferenceLedger(store)
     store.replay(run_id)  # Verify history once before scheduling, not once per decision.

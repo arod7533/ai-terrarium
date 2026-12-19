@@ -98,3 +98,26 @@ test('slow polling does not supersede every pending response', async () => {
   assert.equal(get('runs-page').textContent, 'No runs');
   assert.equal(vm.runInContext('refreshPending', context), 0);
 });
+
+test('speech and messages render verbatim as inert text with actual local audience', () => {
+  const {context, get} = setup(); context.fixture = run('speech', 3);
+  Object.assign(context.fixture.decisions[0], {
+    proposal: {kind: 'speak', text: '<img src=x onerror=alert(1)> I gave you food.'},
+    result: {status: 'spoke', text: '<img src=x onerror=alert(1)> I gave you food.'},
+    state_before: {residents: [{id: 'agent_1', room: 'a'}, {id: 'agent_2', room: 'a'}, {id: 'agent_3', room: 'b'}]}
+  });
+  Object.assign(context.fixture.decisions[1], {
+    proposal: {kind: 'leave_message', object_id: 'object_1', text: 'Meet here'}, result: {status: 'written'}
+  });
+  vm.runInContext('currentRun = fixture; renderEvents()', context);
+  const speech = get('events').children[0].children[2].children[1].textContent;
+  assert.match(speech, /heard by agent_2/);
+  assert.match(speech, /<img src=x onerror=alert\(1\)> I gave you food/);
+  assert.doesNotMatch(speech, /agent_3/);
+  assert.match(get('events').children[1].children[2].children[1].textContent, /Wrote on object_1: “Meet here”/);
+  get('outcome-filter').value = 'communication';
+  vm.runInContext('renderEvents()', context);
+  assert.equal(get('events').children.length, 2);
+  vm.runInContext('showDecision(1)', context);
+  assert.equal(get('decision-description').textContent, speech);
+});

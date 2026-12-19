@@ -58,7 +58,7 @@ function addCopyButtons() {
 
 const RUN_PAGE_SIZE = 8;
 const EVENT_PAGE_SIZE = 15;
-const conditionName = value => ({baseline: "Original baseline", baseline_balanced: "Balanced baseline", exploration: "Exploration", private_continuity: "Exploration + private continuity", memory_diagnostic: "Memory diagnostic (assigned task)", generational_awareness: "Generational awareness", lifeboat: "Lifeboat (finite strength + food)"}[value] || value);
+const conditionName = value => ({clear_world: "Clear world", baseline: "Original baseline", baseline_balanced: "Balanced baseline", exploration: "Exploration", private_continuity: "Exploration + private continuity", memory_diagnostic: "Memory diagnostic (assigned task)", generational_awareness: "Generational awareness", lifeboat: "Lifeboat (finite strength + food)"}[value] || value);
 const usd = micro => `$${((micro || 0) / 1e6).toFixed(6)}`;
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -148,16 +148,32 @@ async function inspect(id) {
   $("attempts").textContent = JSON.stringify(run.attempts, null, 2);
   $("diagnostics").textContent = JSON.stringify(run.diagnostics, null, 2);
   updateOptions("agent-filter", [...new Set(run.decisions.map(r => r.agent_id))].sort(), "All agents");
-  updateOptions("outcome-filter", [...new Set(run.decisions.map(r => r.result.status))].sort(), "All outcomes", [["Rejected or invalid", "issues"]]);
+  updateOptions("outcome-filter", [...new Set(run.decisions.map(r => r.result.status))].sort(), "All outcomes", [["Conversation and messages", "communication"], ["Rejected or invalid", "issues"]]);
   renderEvents();
   if (selectedDecision !== null) showDecision(selectedDecision);
   addCopyButtons();
+}
+function decisionNarrative(record) {
+  const action = record.proposal || {}, result = record.result;
+  if (result.status === "spoke") {
+    const actor = record.state_before?.residents?.find(r => r.id === record.agent_id);
+    const listeners = actor ? record.state_before.residents.filter(r => r.id !== actor.id && r.room === actor.room).map(r => r.id) : null;
+    const audience = listeners === null ? "local speech" : listeners.length ? `heard by ${listeners.join(", ")}` : "no other resident present";
+    return `Said (${audience}): “${result.text ?? action.text ?? ""}”`;
+  }
+  if (result.status === "written") return `Wrote on ${action.object_id}: “${action.text ?? ""}”`;
+  if (result.status === "read") return `Read from ${action.object_id}: “${result.text ?? ""}”`;
+  if (result.status === "private_record_updated") return "Updated private memory · operator details available below";
+  if (result.status === "given") return `Gave ${action.object_id} to ${action.recipient}`;
+  if (result.status === "moved") return `Moved to ${action.destination}`;
+  if (["rejected", "invalid_output", "stalled"].includes(result.status)) return result.reason || "Action did not execute";
+  return "";
 }
 function renderEvents() {
   if (!currentRun) return;
   const agent = $("agent-filter").value, outcome = $("outcome-filter").value;
   const records = currentRun.decisions.filter(r => (!agent || r.agent_id === agent) &&
-    (!outcome || (outcome === "issues" ? ["rejected", "invalid_output"].includes(r.result.status) : r.result.status === outcome)));
+    (!outcome || (outcome === "communication" ? ["spoke", "written", "read"].includes(r.result.status) : outcome === "issues" ? ["rejected", "invalid_output"].includes(r.result.status) : r.result.status === outcome)));
   eventPage = Math.max(0, Math.min(eventPage, Math.ceil(records.length / EVENT_PAGE_SIZE) - 1));
   const start = eventPage * EVENT_PAGE_SIZE;
   $("events").replaceChildren();
@@ -166,7 +182,11 @@ function renderEvents() {
     const cell = node("td"); const button = node("button", String(record.decision_id), "turn-button");
     button.type = "button"; button.setAttribute("aria-label", `Inspect decision ${record.decision_id}`);
     button.addEventListener("click", () => showDecision(record.decision_id)); cell.append(button);
-    row.append(cell, node("td", record.agent_id), node("td", `${record.proposal?.kind || "unparsed"} / ${record.result.status}`),
+    const actionCell = node("td");
+    actionCell.append(node("div", `${record.proposal?.kind || "unparsed"} / ${record.result.status}`));
+    const narrative = decisionNarrative(record);
+    if (narrative) actionCell.append(node("p", narrative, "decision-narrative"));
+    row.append(cell, node("td", record.agent_id), actionCell,
       node("td", record.state_after.location || record.state_after.residents?.find(r => r.id === record.agent_id)?.room || "—"),
       node("td", usd(record.inference_cost_microdollars)));
     $("events").append(row);
@@ -183,7 +203,7 @@ function showDecision(id) {
   selectedDecision = id;
   $("decision-detail").hidden = false;
   $("decision-title").textContent = `Decision ${id} · ${record.agent_id} · ${record.result.status}`;
-  $("decision-description").textContent = record.result.reason || record.result.text || JSON.stringify(record.proposal);
+  $("decision-description").textContent = decisionNarrative(record) || record.result.reason || record.result.text || JSON.stringify(record.proposal);
   $("decision-context").textContent = JSON.stringify(record.context, null, 2);
   $("decision-output").textContent = JSON.stringify({proposal: record.proposal, output: record.provider_metadata?.output,
     finish_reason: record.provider_metadata?.finish_reason, usage: record.usage}, null, 2);

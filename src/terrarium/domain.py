@@ -28,4 +28,7 @@ def runtime(config):
         return shared_world.SharedWorld, GenerationalAwarenessRules
     if version == "shared-v1" and config["context_version"] in ("shared-lifeboat-v1", "shared-lifeboat-v2"):
         return shared_world.SharedWorld, LifeboatRules
+    if version == "shared-v1" and config["context_version"] == "shared-clear-world-v1":
+        from terrarium.conditions import ClearWorldRules
+        return shared_world.SharedWorld, ClearWorldRules
     raise ValueError("Unsupported world/context version")

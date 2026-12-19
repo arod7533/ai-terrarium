@@ -43,7 +43,7 @@ class RunSpec(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     mode: Literal["fake", "openrouter"] = "fake"
     world_version: Literal["rooms-v1", "shared-v1"] = "rooms-v1"
-    condition: Literal["baseline", "baseline_balanced", "exploration", "private_continuity", "memory_diagnostic", "generational_awareness", "lifeboat"] = "baseline"
+    condition: Literal["clear_world", "baseline", "baseline_balanced", "exploration", "private_continuity", "memory_diagnostic", "generational_awareness", "lifeboat"] = "baseline"
     close_route: bool = False
     decisions: int = Field(default=6, ge=1, le=120)
     run_cap_microdollars: int = Field(default=100_000, ge=1000, le=2_000_000)
