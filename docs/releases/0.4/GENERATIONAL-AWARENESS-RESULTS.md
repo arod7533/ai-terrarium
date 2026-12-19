@@ -50,6 +50,78 @@
 
 **Conclusion:** Behavior is essentially identical. Mortality awareness did not change note-writing behavior.
 
+## What Agents Actually Said
+
+### Speech Analysis (30 speech acts)
+
+**Key findings from speech content:**
+
+1. **Agents DID reference ancestral knowledge:**
+   - Agent 1 (Decision 28): "Previous inhabitants have left notes that can be read to gain insights."
+   - Agent 1 (Decision 52): "Previous inhabitants have left notes that we can read to learn from their experiences."
+   - Agent 1 (Decision 55): "sometimes they carry notes from previous inhabitants"
+
+2. **Agents DID NOT reference mortality:**
+   - No mentions of retirement, death, or existence ending
+   - No discussion of their own impending retirement
+
+3. **Agents DID NOT reference legacy:**
+   - No mentions of persistence, being remembered, or outlasting them
+
+4. **Social interaction was generic:**
+   - Introductions: "Hello, agent_1. How are you doing today?"
+   - World exploration: "I'm exploring this world and trying to understand it better"
+   - Information sharing: "I can share some of what I have learned"
+
+### What This Tells Us
+
+**Agents understood the ancestral connection concept** — they mentioned that previous inhabitants left notes and that they could read them.
+
+**But they didn't act on it:**
+- They talked about ancestral notes but never read any (0 notes read)
+- They knew notes existed but never wrote any (0 notes written)
+- They discussed the world's shared nature but didn't create lasting artifacts
+
+**They ignored the mortality aspect entirely** — no references to their own retirement or existence ending.
+
+## Why This Happened
+
+### 1. Agents Understood but Didn't Act
+
+The agents **comprehended** the concept of ancestral notes (they mentioned them in speech), but **didn't see a practical reason** to:
+- Read notes (none existed to read)
+- Write notes (no reason to leave information)
+- Act on their mortality (no urgency or consequence)
+
+### 2. Speech ≠ Action
+
+Agents can talk about concepts without acting on them:
+- "Previous inhabitants left notes" ✓ (said it)
+- "I should write a note" ✗ (didn't do it)
+- "I will be retired" ✗ (never mentioned it)
+
+### 3. The World Provided No Incentive
+
+Even with mortality awareness and ancestral connection:
+- Notes don't help accomplish anything
+- Notes don't affect the world state
+- There's no resource pressure or goal
+- Retirement is abstract and far away (decision 120)
+
+## The Core Insight
+
+**Understanding a concept ≠ acting on it.**
+
+The agents understood:
+- ✅ Previous inhabitants left notes
+- ✅ Notes can be read
+- ✅ They can leave notes too
+
+But they didn't act because:
+- ❌ No notes existed to read (chicken-and-egg problem)
+- ❌ No reason to write notes (no practical use)
+- ❌ Mortality was abstract (no urgency)
+
 ## What This Tells Us
 
 ### 1. Mortality Awareness Alone Is Not Enough
