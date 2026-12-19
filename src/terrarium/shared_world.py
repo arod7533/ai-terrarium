@@ -10,6 +10,16 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError,
 
 ROOMS = {"room_a": ("room_b",), "room_b": ("room_a", "room_c"), "room_c": ("room_b",)}
 
+# Survival physics: each inhabitant has a personal food level (0 to 3) that
+# drops by 1 every FOOD_TICK_INTERVAL decisions. At 0 they are starving and
+# cannot move until they eat; held food is eaten just-in-time so holders never
+# starve. Food is finite: 12 objects, most far from the starting room. The
+# dials are tuned so demand equals supply across a 120-decision generation:
+# 4 eats per inhabitant x 3 inhabitants = 12.
+FOOD_LEVEL_MAX = 3
+FOOD_TICK_INTERVAL = 10
+FOOD_LAYOUT = {"room_a": 4, "room_b": 3, "room_c": 5}
+
 
 class FrozenModel(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -18,12 +28,15 @@ class FrozenModel(BaseModel):
 class Resident(FrozenModel):
     id: str
     room: Literal["room_a", "room_b", "room_c"] = "room_a"
+    strength: int = Field(default=40, ge=0)
+    food_level: int = Field(default=FOOD_LEVEL_MAX, ge=0, le=FOOD_LEVEL_MAX)
 
 
 class Object(FrozenModel):
     id: str
     room: Literal["room_a", "room_b", "room_c"] | None = "room_a"
     holder: str | None = None
+    is_food: bool = False
 
     @model_validator(mode="after")
     def one_position(self):
@@ -67,8 +80,6 @@ class SharedWorld(FrozenModel):
     events: tuple[Event, ...] = ()
     closure_at: int | None = Field(default=None, ge=1)
     route_closed: bool = False
-    strength: int = Field(default=100, ge=0)  # 1.0 Phase 1: Resource Layer
-    food: int = Field(default=10, ge=0)  # 1.0 Phase 1: Survival Pressure
 
     @model_validator(mode="after")
     def valid_identities(self):
@@ -141,8 +152,14 @@ ACTION = TypeAdapter(Annotated[Move | Wait | PickUp | Drop | Give | Speak | Leav
 
 
 def initial_world(closure_at=None):
+    objects = [Object(id=f"object_{i}") for i in range(1, 7)]
+    number = 0
+    for room, count in FOOD_LAYOUT.items():
+        for _ in range(count):
+            number += 1
+            objects.append(Object(id=f"food_{number}", room=room, is_food=True))
     return SharedWorld(closure_at=closure_at, residents=tuple(Resident(id=f"agent_{i}") for i in range(1, 4)),
-                       objects=tuple(Object(id=f"object_{i}") for i in range(1, 7)))
+                       objects=tuple(objects))
 
 
 def observe(state: SharedWorld):
@@ -152,7 +169,7 @@ def observe(state: SharedWorld):
             "residents": [r.id for r in state.residents if r.room == actor.room],
             "objects": [o.model_dump() for o in state.objects
                         if o.room == actor.room or o.holder == actor.id],
-            "food": state.food}
+            "food_level": actor.food_level}
 
 
 def exits(state, room):
@@ -174,6 +191,29 @@ def build_context(state, previous_result=None):
         "action_schema": ACTION.json_schema()}
 
 
+def _hunger_tick(residents, objects):
+    """Advance hunger for every inhabitant once per FOOD_TICK_INTERVAL decisions.
+
+    An inhabitant about to starve (level 1) who holds food eats it just in
+    time and recovers to full, so holders never starve. Everyone else drops
+    by 1 (floor 0). Returns updated residents and objects plus
+    (agent_id, room, object_id) for everyone who ate.
+    """
+    new_residents = []
+    remaining = list(objects)
+    eaten = []
+    for resident in residents:
+        held = next((o for o in remaining if o.is_food and o.holder == resident.id), None)
+        if resident.food_level > 1 or held is None:
+            new_residents.append(resident.model_copy(
+                update={"food_level": max(0, resident.food_level - 1)}))
+        else:
+            remaining.remove(held)
+            new_residents.append(resident.model_copy(update={"food_level": FOOD_LEVEL_MAX}))
+            eaten.append((resident.id, resident.room, held.id))
+    return tuple(new_residents), tuple(remaining), tuple(eaten)
+
+
 def resolve_turn(state: SharedWorld, proposal: object):
     """A proposal consumes one turn; transport failures never enter this reducer."""
     actor = state.actor
@@ -187,11 +227,16 @@ def resolve_turn(state: SharedWorld, proposal: object):
     else:
         if isinstance(action, Wait):
             status = "waited"
+        elif actor.strength == 0:
+            # Without strength only waiting is possible; nothing else changes.
+            status, reason = "stalled", "No strength remaining - can only wait"
         elif isinstance(action, Speak):
             status, text = "spoke", action.text
         elif isinstance(action, Move):
-            if action.destination in exits(state, actor.room):
-                residents = tuple(Resident(id=r.id, room=action.destination) if r.id == actor.id else r
+            if actor.food_level == 0:
+                reason = "Too weak to move - you are starving and must eat first"
+            elif action.destination in exits(state, actor.room):
+                residents = tuple(r.model_copy(update={"room": action.destination}) if r.id == actor.id else r
                                   for r in residents)
                 status = "moved"
             else:
@@ -217,22 +262,34 @@ def resolve_turn(state: SharedWorld, proposal: object):
                     messages = tuple(m for m in messages if m.object_id != obj.id) + (message,)
                     status = "written"
             elif isinstance(action, PickUp):
-                if obj.room == actor.room:
-                    replacement = Object(id=obj.id, room=None, holder=actor.id)
-                    status = "picked_up"
-                else:
+                if obj.room != actor.room:
                     reason = "Object is not on the floor here"
+                elif obj.is_food and actor.food_level == 0:
+                    # A starving inhabitant eats food the moment they get it.
+                    objects = tuple(o for o in objects if o.id != obj.id)
+                    residents = tuple(r.model_copy(update={"food_level": FOOD_LEVEL_MAX}) if r.id == actor.id else r
+                                      for r in residents)
+                    status = "ate"
+                else:
+                    replacement = obj.model_copy(update={"room": None, "holder": actor.id})
+                    status = "picked_up"
             elif obj.holder != actor.id:
                 reason = "Actor does not hold object"
             elif isinstance(action, Drop):
-                replacement = Object(id=obj.id, room=actor.room)
+                replacement = obj.model_copy(update={"room": actor.room, "holder": None})
                 status = "dropped"
             else:
                 recipient = next((r for r in residents if r.id == action.recipient), None)
                 if recipient is None or recipient.id == actor.id or recipient.room != actor.room:
                     reason = "Recipient must be another resident in this room"
+                elif obj.is_food and recipient.food_level == 0:
+                    # Giving food to a starving inhabitant feeds them immediately.
+                    objects = tuple(o for o in objects if o.id != obj.id)
+                    residents = tuple(r.model_copy(update={"food_level": FOOD_LEVEL_MAX}) if r.id == recipient.id
+                                      else r for r in residents)
+                    status = "given"
                 else:
-                    replacement = Object(id=obj.id, room=None, holder=recipient.id)
+                    replacement = obj.model_copy(update={"room": None, "holder": recipient.id})
                     status = "given"
             if replacement is not None:
                 objects = tuple(replacement if o.id == replacement.id else o for o in objects)
@@ -252,6 +309,15 @@ def resolve_turn(state: SharedWorld, proposal: object):
         events += (Event(turn=turn, agent_id="world", room="room_b", status="route_closed",
                          witnesses=tuple(r.id for r in residents if r.room in ("room_b", "room_c")),
                          destination="room_c"),)
+    # Hunger: every FOOD_TICK_INTERVAL decisions each inhabitant's food level
+    # drops by 1; a starving inhabitant holding food eats it and recovers.
+    if turn % FOOD_TICK_INTERVAL == 0:
+        residents, objects, fed = _hunger_tick(residents, objects)
+        events += tuple(Event(turn=turn, agent_id=agent_id, room=room, status="ate",
+                              witnesses=tuple(r.id for r in residents if r.room == room),
+                              object_id=object_id)
+                        for agent_id, room, object_id in fed)
+
     # Retain each resident's last eight witnessed events, not a global rolling
     # window: unseen remote activity must not evict an isolated resident's memory.
     keep = set()
@@ -259,27 +325,15 @@ def resolve_turn(state: SharedWorld, proposal: object):
         witnessed = [index for index, event in enumerate(events) if resident.id in event.witnesses]
         keep.update(witnessed[-8:])
     retained = tuple(event for index, event in enumerate(events) if index in keep)
-    
-    # 1.0 Phase 1: Resource Layer - deduct strength for actions
-    strength_cost = {"moved": 1, "spoke": 1, "waited": 0}
-    strength_deducted = strength_cost.get(status, 0)
-    new_strength = max(0, state.strength - strength_deducted)
-    
-    # Check for stall condition (0 strength BEFORE the action)
-    # If agent has 0 strength and tries a non-wait action, stall them
-    if state.strength == 0 and status not in ("waited", "rejected", "invalid_output"):
-        status = "stalled"
-        reason = "No strength remaining - can only wait"
-        new_strength = 0  # No deduction if stalled
-    
-    # 1.0 Phase 1: Survival Pressure - food depletes every 10 decisions
-    new_food = state.food
-    if turn % 10 == 0 and turn > 0:
-        new_food = max(0, state.food - 1)
-    
+
+    # Strength: the actor pays 1 strength to move or speak; waiting is free.
+    if status in ("moved", "spoke"):
+        residents = tuple(r.model_copy(update={"strength": max(0, r.strength - 1)}) if r.id == actor.id
+                           else r for r in residents)
+
     after = SharedWorld(residents=residents, objects=objects, messages=messages, feedback=feedback,
-                        events=retained, closure_at=state.closure_at, route_closed=closed, 
-                        cursor=turn, strength=new_strength, food=new_food)
+                        events=retained, closure_at=state.closure_at, route_closed=closed,
+                        cursor=turn)
     return after, {"decision_id": turn, "agent_id": actor.id, "status": status, "reason": reason,
                    **({"text": text} if text is not None else {})}
 

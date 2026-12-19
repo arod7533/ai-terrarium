@@ -2,181 +2,65 @@
 
 **Purpose:** Single source of truth for project status. Read this first.
 
-## What's Complete
+## The Objective
 
-### 0.1 — Single-Agent Foundation ✅
-- One-agent CLI, deterministic reducer, typed outputs
-- 18-decision scripted run and bounded live smoke
-- **Cost:** ~$0.01 (historical)
+**Create the conditions for agents to develop relationships, societies, interesting behavior, culture, ancestral artifacts, and conflict.** Full reasoning in `docs/THE-OBJECTIVE.md`.
 
-### 0.2 — Multi-Agent World ✅
-- Three agents, rooms/objects, explicit scheduler
-- 18-turn smoke and 120-turn run
-- Multi-agent orchestration, workflow recovery
-- **Cost:** ~$0.02 (historical)
+## What's Built (the engine)
 
-### 0.2.1 — Read-Only Observer ✅
-- LangGraph observer over committed records
-- Evidence-linked findings, baseline comparison
-- Observer works but found no transfers/claims in live runs
-- **Cost:** Free (scripted provider)
+- 3 agents rotating turns through 3 rooms (a–b–c), 6 carry objects + 12 food objects
+- Actions: `move`, `wait`, `pick_up`, `drop`, `give`, `speak`, `leave_message`, `read_message`
+- **Personal strength** (40 each): move/speak cost 1, at 0 you can only wait
+- **Personal food level** (0–3, starts 3): drops 1 every 10 decisions
+  - Holding food is eaten just-in-time, so holders never starve
+  - At 0 you're starving: everything works except moving
+  - Picking up or being given food while starving feeds you instantly — this is the rescue mechanic
+  - Food is finite and scattered (4 in room_a, 3 in room_b, 5 in room_c): demand ≈ supply per generation
+- Food persists across generations; whether one generation leaves any decides the next one's survival
+- Generational turnover, cost accounting, web UI, run inspector, observer
+- The room_b ↔ room_c route closes mid-run — the food-rich room gets cut off
 
-### 0.3 — Memory Comparison ✅ (Null Result)
-- Matched memory-on/off comparisons (18 and 120 decisions)
-- **Result:** Memory mechanism works (4 updates in 120-decision run)
-- **Result:** No behavioral differences between conditions
-- **Interpretation:** In simple exploratory worlds, memory doesn't change observable behavior
-- **Cost:** ~$0.04
-- **Documentation:** `docs/releases/0.3/CLOSED.md`
+## Why Food
 
-### 0.4 — Generational Turnover ✅ (Null Result)
-- Generational lifecycle mechanism built and tested
-- Synthetic pilot: all checks pass
-- Live pilot (2 generations): 0 artifacts emerged
-- `generational_awareness` condition: agents understood concepts but didn't act
-- **Result:** Mortality awareness alone doesn't create artifacts
-- **Cost:** ~$0.045
-- **Documentation:** `docs/releases/0.4/RESULTS.md`, `GENERATIONAL-AWARENESS-RESULTS.md`
+The 0.3/0.4 experiments showed the **Empty Room problem**: agents with no stakes do nothing. Societies emerge from scarcity + interdependence + consequence. Food is the smallest mechanic that provides all three: some agents find it, others need it, giving it is the first act with real stakes. Analysis in `docs/SOCIOLOGICAL-ANALYSIS.md`, `docs/WHY-FOOD.md`, `docs/DEEP-EXPLANATION-FOOD.md`.
 
-## Current Direction: 1.0 Economy — The Lifeboat Model
+## Experiment History
 
-### Pivot Rationale
+| Release | Result | Cost |
+|---|---|---|
+| 0.1 single agent | Works | ~$0.01 |
+| 0.2 multi-agent world | Works | ~$0.02 |
+| 0.3 memory comparison | **Null** — memory works, changes nothing | ~$0.04 |
+| 0.4 generational turnover | **Null** — mortality awareness alone creates no artifacts | ~$0.045 |
+| 1.0 run `6fc4b606` (shared strength) | Strength 100→20, 1 message, 23 rejections | ~$0.015 |
+| 1.0 run `d8572e50` (reframed) | Strength 100→10, 0 messages, 25 rejections | ~$0.015 |
 
-The 0.3 and 0.4 experiments revealed the **Empty Room Problem**: the world has space and people, but no constraints. Meaning doesn't emerge from vacuum — it emerges from **scarcity**, **interdependence**, and **finite time**.
+Interpretation: passive, shared resources produce no behavior. That's why survival is now **personal** (per-agent strength and food) and **actionable** (food is objects; existing pick_up/give/drop act on it).
 
-**The fix:** Make survival require memory. Notes become functional. Scarcity forces coordination.
+## What's Next
 
-### The Lifeboat Model
+1. Push the food world; CI publishes a new image
+2. Run **one bounded 120-decision live test** of the `lifeboat` condition from ZimaOS (~$0.02)
+3. Measure against the two prior runs: first food **give**, hoarding, messages about food, migration toward room_c, rescues, starvation
+4. Tune the dials (`FOOD_LAYOUT`, `FOOD_TICK_INTERVAL`, `FOOD_LEVEL_MAX` in `shared_world.py`); iterate
 
-**Principle 1: Resources Have Cost and Value**
-- Actions consume a finite resource (Biomass)
-- Notes can hold and transfer resources
-- Running out means stalling (functional death)
+Null results are valid. Do not force artifacts. Paid runs require explicit authorization.
 
-**Principle 2: Notes Are Functional Artifacts**
-- A note with resources is a savings account
-- Reading a note consumes it and transfers resources
-- Writing a note is an investment in survival
+## Budget
 
-**Principle 3: Mortality Is Uncertain**
-- Optional: random retirement chance per turn
-- Creates urgency without fixed deadline
-- Mirrors human *memento mori*
-
-### Implementation Phases
-
-**Phase 1: Resource Layer** (Minimum Viable Economy)
-- Add `biomass` field to world state
-- Actions cost biomass (move: 1, speak: 1, wait: 0)
-- Stall at 0 biomass (functional death)
-- **Test:** Do agents ration themselves?
-
-**Phase 2: Functional Notes** (Notes as Savings)
-- `write_note` can deposit biomass into the note
-- `read_note` consumes note and credits biomass to reader
-- Notes persist across generations
-- **Test:** Do agents write notes to save resources?
-
-**Phase 3: Regeneration** (Optional Survival Pressure)
-- Slow biomass regeneration (capped per room)
-- Balance between consumption and renewal
-- **Test:** Does society balance consumption?
-
-**Phase 4: Uncertain Mortality** (Optional)
-- 1% chance per turn of retirement
-- Retired agents' notes persist (legacy survives)
-- **Test:** Does uncertainty increase recording?
-
-### What We're NOT Building
-- Markets, currency, trade systems
-- Complex economies
-- Specialized roles or hierarchies
-
-### What We ARE Building
-- A subsistence ecosystem where recording has functional utility
-- A world where the human condition is meaningful under material pressure
-
-## Current Budget
-
-- **Monthly cap:** $20.00
-- **Total spent:** ~$0.085
-- **Remaining:** ~$19.915
-
-## Latest Published Image
-
-```
-ghcr.io/arod7533/ai-terrarium@sha256:780d29c557a461eaf8cae533c263d66f3d748c216387dfe168dd6767a3073ee0
-```
-
-**Source commit:** `78f5ade` (Fix: Add generational_awareness to OpenRouter provider validation)
-
-**Features:**
-- Copy buttons on all JSON blocks
-- Loading indicators for long-running operations
-- Observer and memory comparison on main page
-- Run ID auto-fill for observer
-- `generational_awareness` condition
-
-## Next Steps
-
-1. **Implement Phase 1: Resource Layer** — Add biomass, action costs, stall behavior
-2. **Test with scripted provider** — Verify mechanics before spending money
-3. **Run live test** — Compare behavior to 0.4 baseline
-4. **Gated progression** — Each phase gates the next
-
-## Key Research Question (Updated)
-
-**Old question:** "What information and behaviors persist through synchronized population replacement?"
-
-**New question:** "When survival requires memory and notes have functional value, do agents create artifacts that mirror the human condition?"
-
-**Sub-question:** "Does material pressure (scarcity, functional notes, uncertain mortality) change agent behavior toward legacy and recording?"
-
-## Important Constraints
-
-- **Do not force runs to produce artifacts.** Measure whether artifacts occur naturally.
-- **Null results are valid.** Document them, don't force positive results.
-- **Test reset with synthetic fixtures.** Don't report synthetic tests as spontaneous culture.
-- **Paid tests require explicit authorization.** Bounded settings only.
-- **Each phase gates the next.** Don't build Phase 2 until Phase 1 succeeds.
-
-## Documentation Structure
-
-- **ROADMAP.md** — High-level phases and exit criteria
-- **REQUIREMENTS.md** — Product and system requirements
-- **RESEARCH-QUESTIONS.md** — Primary research question and protocol
-- **releases/1.0/IMPLEMENTATION-PLAN.md** — Lifeboat model implementation plan
-- **releases/1.0/HUMAN-CONDITION-DESIGN.md** — Sociological design vision
-- **releases/** — Historical release documentation
-- **checkpoints/** — Recent design checkpoints (012-015)
+- **Monthly cap:** $20.00 · **Spent to date:** ~$0.12 · **Remaining:** ~$19.88
 
 ## Testing
 
-- **214 Python tests** passing
-- **5 Node inspector tests** passing
-- **JS syntax** passing
+- `uv run pytest -q` — Python suite (scripted, free)
+- `node --check src/terrarium/web/app.js`
+- `node --test tests/web-inspector.test.cjs`
 
 ## Access
 
-- **ZimaOS UI:** `http://zimaos.local:8787`
-- **Container:** `terrarium`
-- **Data mount:** `/DATA/AppData/terrarium` → `/data`
-- **Secret mount:** Read-only OpenRouter key
-
-## Verification Commands
-
-```bash
-# Run tests
-UV_CACHE_DIR=/tmp/terrarium-uv-cache uv run --locked pytest -q
-
-# Check JS syntax
-node --check src/terrarium/web/app.js
-
-# Run Node tests
-node --test tests/web-inspector.test.cjs
-```
+- **ZimaOS UI:** `http://zimaos.local:8787` · **Container:** `terrarium`
+- **Inspect runs:** `python3 scripts/inspect_terrarium.py latest --known-hosts /tmp/terrarium-known-hosts`
 
 ---
 
-**Last updated:** December 19, 2026  
-**Next update:** After Phase 1 implementation
+**Last updated:** December 19, 2026 — after the personal survival (strength + food) implementation

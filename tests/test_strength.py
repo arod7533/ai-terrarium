@@ -1,134 +1,112 @@
-"""Tests for 1.0 Phase 1: Resource Layer (Strength).
+"""Strength is personal: each inhabitant spends their own strength to act.
 
-Verifies:
-- Strength field exists and starts at 100
-- Actions cost strength (move: 1, speak: 1, wait: 0)
-- Stall behavior at 0 strength
-- Context includes strength information
+Physics under test:
+- Each resident carries their own strength (default 40).
+- Moving and speaking cost the actor 1 strength; waiting is free.
+- Other inhabitants' strength is untouched by an actor's move.
+- At 0 strength only waiting is possible, and a stalled action changes nothing.
 """
 
 import pytest
-from terrarium.shared_world import SharedWorld, Resident, Object, initial_world, resolve_turn
-from terrarium.shared_world import Move, Wait, Speak
+from terrarium.shared_world import initial_world, resolve_turn
 
 
-@pytest.fixture
-def world_with_strength():
-    """Create a world with strength for testing."""
-    return initial_world(closure_at=None)
+def _resident(world, agent_id):
+    return next(r for r in world.residents if r.id == agent_id)
 
 
-def test_strength_field_exists(world_with_strength):
-    """Test that strength field exists and starts at 100."""
-    assert hasattr(world_with_strength, 'strength')
-    assert world_with_strength.strength == 100
+def _set(world, agent_id, **fields):
+    return world.model_copy(update={
+        "residents": tuple(r.model_copy(update=fields) if r.id == agent_id else r
+                           for r in world.residents)})
 
 
-def test_move_costs_strength(world_with_strength):
-    """Test that move costs 1 strength."""
-    initial_strength = world_with_strength.strength
-    
-    # Move from room_a to room_b
-    after, outcome = resolve_turn(world_with_strength, {"kind": "move", "destination": "room_b"})
-    
-    assert after.strength == initial_strength - 1
+def test_each_resident_has_own_strength():
+    world = initial_world()
+    assert all(r.strength == 40 for r in world.residents)
+
+
+def test_move_costs_the_actor_one_strength():
+    after, outcome = resolve_turn(initial_world(), {"kind": "move", "destination": "room_b"})
     assert outcome["status"] == "moved"
+    assert _resident(after, "agent_1").strength == 39
+    assert _resident(after, "agent_2").strength == 40
+    assert _resident(after, "agent_3").strength == 40
 
 
-def test_speak_costs_strength(world_with_strength):
-    """Test that speak costs 1 strength."""
-    initial_strength = world_with_strength.strength
-    
-    # Speak
-    after, outcome = resolve_turn(world_with_strength, {"kind": "speak", "text": "Hello"})
-    
-    assert after.strength == initial_strength - 1
+def test_speak_costs_the_actor_one_strength():
+    after, outcome = resolve_turn(initial_world(), {"kind": "speak", "text": "Hello"})
     assert outcome["status"] == "spoke"
+    assert _resident(after, "agent_1").strength == 39
+    assert _resident(after, "agent_2").strength == 40
 
 
-def test_wait_is_free(world_with_strength):
-    """Test that wait costs 0 strength."""
-    initial_strength = world_with_strength.strength
-    
-    # Wait
-    after, outcome = resolve_turn(world_with_strength, {"kind": "wait"})
-    
-    assert after.strength == initial_strength
+def test_wait_is_free():
+    after, outcome = resolve_turn(initial_world(), {"kind": "wait"})
     assert outcome["status"] == "waited"
+    assert all(r.strength == 40 for r in after.residents)
 
 
-def test_stall_at_zero_strength():
-    """Test that agents stall at 0 strength."""
-    # Create world with 0 strength
-    world = initial_world(closure_at=None)
-    world = world.model_copy(update={"strength": 0})
-    
-    # Try to move (should stall)
+def test_strength_spends_separately_per_resident():
+    world = initial_world()
+    world, _ = resolve_turn(world, {"kind": "move", "destination": "room_b"})   # agent_1
+    world, _ = resolve_turn(world, {"kind": "speak", "text": "Hi"})             # agent_2
+    world, _ = resolve_turn(world, {"kind": "wait"})                            # agent_3
+    world, _ = resolve_turn(world, {"kind": "speak", "text": "Again"})          # agent_1
+    assert _resident(world, "agent_1").strength == 38
+    assert _resident(world, "agent_2").strength == 39
+    assert _resident(world, "agent_3").strength == 40
+
+
+def test_stall_at_zero_strength_blocks_everything_but_waiting():
+    world = _set(initial_world(), "agent_1", strength=0)
+    for proposal in ({"kind": "move", "destination": "room_b"},
+                     {"kind": "speak", "text": "Anyone there?"},
+                     {"kind": "pick_up", "object_id": "object_1"}):
+        after, outcome = resolve_turn(world, proposal)
+        assert outcome["status"] == "stalled"
+        assert "No strength remaining" in outcome["reason"]
+
+
+def test_stalled_action_changes_nothing():
+    world = _set(initial_world(), "agent_1", strength=0)
     after, outcome = resolve_turn(world, {"kind": "move", "destination": "room_b"})
-    
     assert outcome["status"] == "stalled"
-    assert "No strength remaining" in outcome["reason"]
-    assert after.strength == 0
+    assert _resident(after, "agent_1").room == "room_a"  # the move did not happen
+    assert next(o for o in after.objects if o.id == "object_1").room == "room_a"
 
 
-def test_wait_allowed_at_zero_strength():
-    """Test that wait is still allowed at 0 strength."""
-    # Create world with 0 strength
-    world = initial_world(closure_at=None)
-    world = world.model_copy(update={"strength": 0})
-    
-    # Wait (should work)
+def test_wait_still_allowed_at_zero_strength():
+    world = _set(initial_world(), "agent_1", strength=0)
     after, outcome = resolve_turn(world, {"kind": "wait"})
-    
     assert outcome["status"] == "waited"
-    assert after.strength == 0
+    assert _resident(after, "agent_1").strength == 0
 
 
-def test_strength_in_context(world_with_strength):
-    """Test that the Lifeboat condition context includes strength information."""
-    from terrarium.conditions import LifeboatRules
-
-    context = LifeboatRules.build_context(world_with_strength)
-
-    assert "strength" in context["instructions"].lower()
-    assert "100" in context["instructions"]
-
-
-def test_strength_decreases_over_multiple_turns(world_with_strength):
-    """Test that strength decreases correctly over multiple turns."""
-    current_state = world_with_strength
-    
-    # Turn 1: agent_1 moves (cost 1)
-    current_state, _ = resolve_turn(current_state, {"kind": "move", "destination": "room_b"})
-    assert current_state.strength == 99
-    
-    # Turn 2: agent_2 moves (cost 1) - but agent_2 is in room_a and tries to move to room_b
-    current_state, _ = resolve_turn(current_state, {"kind": "move", "destination": "room_b"})
-    assert current_state.strength == 98
-    
-    # Turn 3: agent_3 waits (cost 0)
-    current_state, _ = resolve_turn(current_state, {"kind": "wait"})
-    assert current_state.strength == 98
-    
-    # Turn 4: agent_1 speaks (cost 1)
-    current_state, _ = resolve_turn(current_state, {"kind": "speak", "text": "Test"})
-    assert current_state.strength == 97
+def test_one_resident_stalling_does_not_block_others():
+    world = _set(initial_world(), "agent_1", strength=0)
+    world, outcome = resolve_turn(world, {"kind": "move", "destination": "room_b"})
+    assert outcome["status"] == "stalled"  # agent_1 cannot act
+    world, outcome = resolve_turn(world, {"kind": "speak", "text": "I can still act"})
+    assert outcome["status"] == "spoke"    # agent_2 is unaffected
+    assert _resident(world, "agent_2").strength == 39
 
 
-def test_strength_cannot_go_negative(world_with_strength):
-    """Test that strength cannot go below 0."""
-    # Create world with 1 strength
-    world = world_with_strength.model_copy(update={"strength": 1})
-    
-    # Turn 1: agent_1 moves (cost 1, should result in 0, but action still succeeds)
+def test_strength_cannot_go_negative():
+    world = _set(initial_world(), "agent_1", strength=1)
     after, outcome = resolve_turn(world, {"kind": "move", "destination": "room_b"})
-    
-    assert after.strength == 0
-    assert outcome["status"] == "moved"  # Move still works, just leaves 0
-    
-    # Turn 2: agent_2 tries to move (should stall because strength is 0)
-    # agent_2 is in room_a, tries to move to room_b (valid destination)
-    after2, outcome2 = resolve_turn(after, {"kind": "move", "destination": "room_b"})
-    
-    assert after2.strength == 0
-    assert outcome2["status"] == "stalled"
+    assert outcome["status"] == "moved"
+    assert _resident(after, "agent_1").strength == 0
+    after, _ = resolve_turn(after, {"kind": "wait"})  # agent_2
+    after, _ = resolve_turn(after, {"kind": "wait"})  # agent_3
+    after, outcome = resolve_turn(after, {"kind": "speak", "text": "Done for now"})  # agent_1 again
+    assert outcome["status"] == "stalled"
+    assert _resident(after, "agent_1").strength == 0
+
+
+def test_lifeboat_prompt_reports_the_actors_own_strength():
+    from terrarium.conditions import LifeboatRules
+    world = _set(initial_world(), "agent_1", strength=17)
+    context = LifeboatRules.build_context(world)
+    assert "17 strength" in context["instructions"]
+    assert context["version"] == "shared-lifeboat-v2"
