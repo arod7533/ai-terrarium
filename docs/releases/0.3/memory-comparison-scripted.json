@@ -1,0 +1,51 @@
+{
+  "comparison": "memory_on vs memory_off",
+  "decisions": 18,
+  "provider": "scripted-fixture",
+  "memory_on": {
+    "counts": {
+      "continuity_claims": 0,
+      "object_tracking": 1,
+      "social_references": 0,
+      "note_writes": 0,
+      "note_reads": 0,
+      "memory_updates": 0
+    },
+    "continuity_claims": [],
+    "object_tracking": [
+      {
+        "decision_id": 2,
+        "agent_id": "agent_2",
+        "text": "I will give object_1 to agent_3."
+      }
+    ],
+    "social_references": []
+  },
+  "memory_off": {
+    "counts": {
+      "continuity_claims": 0,
+      "object_tracking": 1,
+      "social_references": 0,
+      "note_writes": 0,
+      "note_reads": 0,
+      "memory_updates": 0
+    },
+    "continuity_claims": [],
+    "object_tracking": [
+      {
+        "decision_id": 2,
+        "agent_id": "agent_2",
+        "text": "I will give object_1 to agent_3."
+      }
+    ],
+    "social_references": []
+  },
+  "differences": {
+    "continuity_claims": 0,
+    "object_tracking": 0,
+    "social_references": 0,
+    "note_writes": 0,
+    "note_reads": 0
+  },
+  "note": "Scripted provider; demonstrates comparison design. Live runs require authorization."
+}
