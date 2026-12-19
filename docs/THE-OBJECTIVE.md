@@ -210,14 +210,16 @@ Examples:
 
 **Start with one. Add the others as needed.**
 
-## The Next Step
+## The Next Step (Updated)
 
-**Choose one mechanic that creates tension. Add it. Test it. Observe.**
+**Food mechanics implemented. Scarcity created. Two runs complete.**
 
-**Then decide what to add next.**
+**Current status:** Agents recognize the problem (scarcity, starvation) and express willingness to help ("I have food, who needs it?"), but never follow through with action (0 food gives).
 
-Not a phase plan. Not a design document. Just: **what makes this interesting?**
+**Next experiment:** Force co-location (start all agents in same room) to remove the mechanical barrier to sharing. If agents still don't share when physically together, the problem is incentive or prompt clarity.
+
+**Success criteria:** At least 1 actual food give (cooperation under pressure).
 
 ---
 
-**Status:** Reset to basics. Waiting for direction on what kind of "interesting" to pursue.
+**Status:** Food mechanics implemented. Scarcity created. Two runs complete: agents recognize the problem and talk about sharing, but never act. Next: force co-location or add incentive to create actual cooperation.
