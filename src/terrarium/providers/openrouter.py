@@ -72,7 +72,7 @@ class OpenRouterProvider:
             raise PreflightError("Choose structured or tools mode separately")
         if client.max_retries != 0 or str(client.base_url) != "https://openrouter.ai/api/v1/":
             raise PreflightError("SDK must use OpenRouter with automatic retries disabled")
-        if condition not in ("baseline", "baseline_balanced", "exploration", "private_continuity", "memory_diagnostic") or (world_version != "shared-v1" and condition != "baseline"):
+        if condition not in ("baseline", "baseline_balanced", "exploration", "private_continuity", "memory_diagnostic", "memory_on", "memory_off") or (world_version != "shared-v1" and condition != "baseline"):
             raise PreflightError("Invalid prompt condition for world")
         if world_version not in ("rooms-v1", "shared-v1"):
             raise PreflightError("Unsupported world version")
