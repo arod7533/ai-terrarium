@@ -37,12 +37,19 @@ The 0.3/0.4 experiments showed the **Empty Room problem**: agents with no stakes
 
 Interpretation: passive, shared resources produce no behavior. That's why survival is now **personal** (per-agent strength and food) and **actionable** (food is objects; existing pick_up/give/drop act on it).
 
+## Latest Published Image
+
+```
+ghcr.io/arod7533/ai-terrarium@sha256:0286c9b46fceadb27c03483a8108b7fec2dfd8c61aaa4b113a071875fc90b175
+```
+
+**Source commit:** `e6d4ab3` (Make survival personal: per-agent strength and finite food)
+
 ## What's Next
 
-1. Push the food world; CI publishes a new image
-2. Run **one bounded 120-decision live test** of the `lifeboat` condition from ZimaOS (~$0.02)
-3. Measure against the two prior runs: first food **give**, hoarding, messages about food, migration toward room_c, rescues, starvation
-4. Tune the dials (`FOOD_LAYOUT`, `FOOD_TICK_INTERVAL`, `FOOD_LEVEL_MAX` in `shared_world.py`); iterate
+1. Pull the new image on ZimaOS and run **one bounded 120-decision live test** of the `lifeboat` condition (~$0.02)
+2. Measure against the two prior runs: first food **give**, hoarding, messages about food, migration toward room_c, rescues, starvation
+3. Tune the dials (`FOOD_LAYOUT`, `FOOD_TICK_INTERVAL`, `FOOD_LEVEL_MAX` in `shared_world.py`); iterate
 
 Null results are valid. Do not force artifacts. Paid runs require explicit authorization.
 
