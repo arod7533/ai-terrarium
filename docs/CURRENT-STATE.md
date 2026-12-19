@@ -29,45 +29,108 @@
 - **Cost:** ~$0.04
 - **Documentation:** `docs/releases/0.3/CLOSED.md`
 
-## What's In Progress
+### 0.4 — Generational Turnover ✅ (Null Result)
+- Generational lifecycle mechanism built and tested
+- Synthetic pilot: all checks pass
+- Live pilot (2 generations): 0 artifacts emerged
+- `generational_awareness` condition: agents understood concepts but didn't act
+- **Result:** Mortality awareness alone doesn't create artifacts
+- **Cost:** ~$0.045
+- **Documentation:** `docs/releases/0.4/RESULTS.md`, `GENERATIONAL-AWARENESS-RESULTS.md`
 
-### 0.4 — Generational Turnover 🔄
-- **Synthetic pilot:** Complete ✅ (verified lifecycle mechanism)
-- **Live pilot:** Ready to build (2 generations, ~$0.12)
-- **Full study:** Pending live pilot results (5 generations, ~$5.70)
-- **Documentation:** `docs/releases/0.4/PLANNING-SUMMARY.md`
+## Current Direction: 1.0 Economy — The Lifeboat Model
+
+### Pivot Rationale
+
+The 0.3 and 0.4 experiments revealed the **Empty Room Problem**: the world has space and people, but no constraints. Meaning doesn't emerge from vacuum — it emerges from **scarcity**, **interdependence**, and **finite time**.
+
+**The fix:** Make survival require memory. Notes become functional. Scarcity forces coordination.
+
+### The Lifeboat Model
+
+**Principle 1: Resources Have Cost and Value**
+- Actions consume a finite resource (Biomass)
+- Notes can hold and transfer resources
+- Running out means stalling (functional death)
+
+**Principle 2: Notes Are Functional Artifacts**
+- A note with resources is a savings account
+- Reading a note consumes it and transfers resources
+- Writing a note is an investment in survival
+
+**Principle 3: Mortality Is Uncertain**
+- Optional: random retirement chance per turn
+- Creates urgency without fixed deadline
+- Mirrors human *memento mori*
+
+### Implementation Phases
+
+**Phase 1: Resource Layer** (Minimum Viable Economy)
+- Add `biomass` field to world state
+- Actions cost biomass (move: 1, speak: 1, wait: 0)
+- Stall at 0 biomass (functional death)
+- **Test:** Do agents ration themselves?
+
+**Phase 2: Functional Notes** (Notes as Savings)
+- `write_note` can deposit biomass into the note
+- `read_note` consumes note and credits biomass to reader
+- Notes persist across generations
+- **Test:** Do agents write notes to save resources?
+
+**Phase 3: Regeneration** (Optional Survival Pressure)
+- Slow biomass regeneration (capped per room)
+- Balance between consumption and renewal
+- **Test:** Does society balance consumption?
+
+**Phase 4: Uncertain Mortality** (Optional)
+- 1% chance per turn of retirement
+- Retired agents' notes persist (legacy survives)
+- **Test:** Does uncertainty increase recording?
+
+### What We're NOT Building
+- Markets, currency, trade systems
+- Complex economies
+- Specialized roles or hierarchies
+
+### What We ARE Building
+- A subsistence ecosystem where recording has functional utility
+- A world where the human condition is meaningful under material pressure
 
 ## Current Budget
 
 - **Monthly cap:** $20.00
-- **Total spent:** ~$0.04
-- **Remaining:** ~$19.96
+- **Total spent:** ~$0.085
+- **Remaining:** ~$19.915
 
 ## Latest Published Image
 
 ```
-ghcr.io/arod7533/ai-terrarium@sha256:d65c09d06a9b3913a98caa56fbede2a5ab6d3e1e359587ca9e48412764e79d49
+ghcr.io/arod7533/ai-terrarium@sha256:780d29c557a461eaf8cae533c263d66f3d748c216387dfe168dd6767a3073ee0
 ```
 
-**Source commit:** `7749648ff51f8b04be99b877fdf49f08717dc588`
+**Source commit:** `78f5ade` (Fix: Add generational_awareness to OpenRouter provider validation)
 
 **Features:**
 - Copy buttons on all JSON blocks
 - Loading indicators for long-running operations
 - Observer and memory comparison on main page
 - Run ID auto-fill for observer
+- `generational_awareness` condition
 
 ## Next Steps
 
-1. **Build live pilot script** for 0.4 (2 generations, ~$0.12)
-2. **Run live pilot** and analyze results
-3. **Decide:** Proceed to full study or document null result?
+1. **Implement Phase 1: Resource Layer** — Add biomass, action costs, stall behavior
+2. **Test with scripted provider** — Verify mechanics before spending money
+3. **Run live test** — Compare behavior to 0.4 baseline
+4. **Gated progression** — Each phase gates the next
 
-## Key Research Question
+## Key Research Question (Updated)
 
-**"What information and behaviors persist through synchronized population replacement when the model and world rules are fixed, private context is reset, and only the world (including any permitted artifacts) crosses the boundary?"**
+**Old question:** "What information and behaviors persist through synchronized population replacement?"
 
-**Sub-question:** "Does access to ancestral artifacts improve evidence-linked behavior across generations relative to controls?"
+**New question:** "When survival requires memory and notes have functional value, do agents create artifacts that mirror the human condition?"
+
+**Sub-question:** "Does material pressure (scarcity, functional notes, uncertain mortality) change agent behavior toward legacy and recording?"
 
 ## Important Constraints
 
@@ -75,18 +138,21 @@ ghcr.io/arod7533/ai-terrarium@sha256:d65c09d06a9b3913a98caa56fbede2a5ab6d3e1e359
 - **Null results are valid.** Document them, don't force positive results.
 - **Test reset with synthetic fixtures.** Don't report synthetic tests as spontaneous culture.
 - **Paid tests require explicit authorization.** Bounded settings only.
+- **Each phase gates the next.** Don't build Phase 2 until Phase 1 succeeds.
 
 ## Documentation Structure
 
 - **ROADMAP.md** — High-level phases and exit criteria
 - **REQUIREMENTS.md** — Product and system requirements
 - **RESEARCH-QUESTIONS.md** — Primary research question and protocol
+- **releases/1.0/IMPLEMENTATION-PLAN.md** — Lifeboat model implementation plan
+- **releases/1.0/HUMAN-CONDITION-DESIGN.md** — Sociological design vision
 - **releases/** — Historical release documentation
 - **checkpoints/** — Recent design checkpoints (012-015)
 
 ## Testing
 
-- **197 Python tests** passing
+- **214 Python tests** passing
 - **5 Node inspector tests** passing
 - **JS syntax** passing
 
@@ -113,4 +179,4 @@ node --test tests/web-inspector.test.cjs
 ---
 
 **Last updated:** December 19, 2026  
-**Next update:** After 0.4 live pilot results
+**Next update:** After Phase 1 implementation
