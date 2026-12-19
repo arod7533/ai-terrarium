@@ -81,6 +81,7 @@ async function inspect(id) {
     eventPage = 0; selectedDecision = null;
     $("agent-filter").value = ""; $("outcome-filter").value = "";
     $("decision-detail").hidden = true;
+    $("observer-run-id").value = id;
   }
   $("inspector").hidden = false; $("inspection-empty").hidden = true;
   $("run-status").textContent = `${run.status}: ${run.message}`;
@@ -207,13 +208,14 @@ $("observer-mode").addEventListener("change", () => {
   $("observer-model-fields").hidden = $("observer-mode").value !== "model";
 });
 $("run-observer").addEventListener("click", async () => {
-  if (!selected) { message("Select a run first."); return; }
+  const runId = $("observer-run-id").value.trim() || selected;
+  if (!runId) { message("Enter a run ID or select a run from the list."); return; }
   const useModel = $("observer-mode").value === "model";
   if (useModel && !$("observer-authorize").checked) { message("Authorize the observer call first."); return; }
   $("run-observer").disabled = true;
   $("observer-result").hidden = true;
   try {
-    const body = {run_id: selected, use_model: useModel, max_output_tokens: Number($("observer-tokens").value),
+    const body = {run_id: runId, use_model: useModel, max_output_tokens: Number($("observer-tokens").value),
       model: "mistralai/mistral-small-3.2-24b-instruct", endpoint: "deepinfra/fp8", authorize_paid: $("observer-authorize").checked};
     const result = await api("/api/observer", body);
     $("observer-result").textContent = JSON.stringify(result, null, 2);

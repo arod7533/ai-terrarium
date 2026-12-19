@@ -28,6 +28,20 @@
 <label class="check"><input id="authorize" type="checkbox">I authorize this bounded paid run.</label>
 <p>Reservations are conservative. Unknown billing pauses the run. Local controls cannot guarantee the provider’s invoice; keep your provider key limit in place.</p>
 </div><button id="start">Start offline test</button></form></div></details>
+<details id="observer" class="panel"><summary>Observer measurement · read-only analysis</summary><div class="panel-content">
+<p>Analyzes a run's committed decisions and proposes typed findings. It never affects the original run.</p>
+<div class="fields">
+<label>Run ID<input id="observer-run-id" type="text" placeholder="Select a run from the list or enter ID"></label>
+<label>Provider<select id="observer-mode"><option value="scripted">Scripted baseline · no spending</option><option value="model">OpenRouter model · bounded call</option></select></label>
+<label>Max output tokens<input id="observer-tokens" type="number" min="64" max="1024" value="512"></label>
+</div>
+<div id="observer-model-fields" hidden>
+<p>One bounded model call. Uses the same qualified model/route as live runs.</p>
+<label class="check"><input id="observer-authorize" type="checkbox">I authorize this bounded observer call.</label>
+</div>
+<button id="run-observer" type="button">Run observer</button>
+<pre id="observer-result" hidden></pre>
+</div></details>
 <details id="memory-comparison" class="panel"><summary>Memory comparison · exploration vs continuity</summary><div class="panel-content">
 <p>Creates two new matched experiments: exploration (no memory) vs private_continuity (with notebook). Compares action patterns, note usage, and continuity claims.</p>
 <div class="fields">
@@ -49,19 +63,6 @@
 <div class="pager"><button id="events-prev" type="button">Previous</button><span id="events-page" aria-live="polite"></span><button id="events-next" type="button">Next</button></div>
 <div id="decision-detail" hidden><div class="inspector-heading"><h3 id="decision-title"></h3><button id="close-decision" type="button">Close decision</button></div><p id="decision-description"></p><details><summary>Context seen by this agent</summary><pre id="decision-context"></pre></details><details><summary>Returned model output</summary><pre id="decision-output"></pre></details><details><summary>Complete decision record</summary><pre id="decision-raw"></pre></details></div>
 <details><summary>Run configuration and raw summary</summary><pre id="summary"></pre></details><details><summary>Output diagnostics</summary><pre id="diagnostics"></pre></details><details><summary>Saved attempts and routing evidence</summary><pre id="attempts"></pre></details>
-<details id="observer-panel"><summary>Observer measurement · read-only analysis</summary><div class="panel-content">
-<p>The observer analyzes this run's committed decisions and proposes typed findings. It never affects the original run.</p>
-<div class="fields">
-<label>Provider<select id="observer-mode"><option value="scripted">Scripted baseline · no spending</option><option value="model">OpenRouter model · bounded call</option></select></label>
-<label>Max output tokens<input id="observer-tokens" type="number" min="64" max="1024" value="512"></label>
-</div>
-<div id="observer-model-fields" hidden>
-<p>One bounded model call. Uses the same qualified model/route as live runs.</p>
-<label class="check"><input id="observer-authorize" type="checkbox">I authorize this bounded observer call.</label>
-</div>
-<button id="run-observer" type="button">Run observer</button>
-<pre id="observer-result" hidden></pre>
-</div></details>
 </section><section id="inspection-empty"><h2>Select a run</h2><p>Choose a run on the left to see its progress, outcomes and decisions.</p></section>
 </div>
 </div><footer>Versioned worlds · private operator controls · experimental 0.2</footer>
