@@ -1,8 +1,15 @@
-# Terrarium handoff — December 18, 2026
+# Terrarium handoff — December 19, 2026
 
 ## Read first
 
-Read this file, `docs/ROADMAP.md`, `docs/releases/0.2/README.md` and `docs/ZIMAOS-INSPECTION.md`. Verify `git status`, recent commits and target run status before changing anything. Do not rely on chat history or assume that a candidate image has been installed. Latest published compact-inspector image (installation not yet confirmed): `ghcr.io/arod7533/ai-terrarium@sha256:b9e30556224745d38bfc0a3ca6102426bf0a56fc6aed0417a6c413ff52672e94`, source commit `6f2c50c331d67928431ffd377c1727ab910d7275`. CI passed; see the release guide.
+**Read `docs/CURRENT-STATE.md` for the current project status.** This file provides historical context and operational details.
+
+Then read:
+- `docs/ROADMAP.md` — High-level phases and exit criteria
+- `docs/REQUIREMENTS.md` — Product and system requirements
+- `docs/research/RESEARCH-QUESTIONS.md` — Primary research question
+
+Verify `git status`, recent commits and target run status before changing anything. Do not rely on chat history or assume that a candidate image has been installed. Latest published image: `ghcr.io/arod7533/ai-terrarium@sha256:d65c09d06a9b3913a98caa56fbede2a5ab6d3e1e359587ca9e48412764e79d49`, source commit `7749648ff51f8b04be99b877fdf49f08717dc588`. CI passed; see the release guide.
 
 ## Current objective and boundary
 
