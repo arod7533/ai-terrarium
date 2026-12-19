@@ -51,6 +51,17 @@
 <button id="run-observer" type="button">Run observer</button>
 <pre id="observer-result" hidden></pre>
 </div></details>
+<details id="memory-comparison-panel"><summary>Memory comparison · exploration vs continuity</summary><div class="panel-content">
+<p>Runs two matched experiments: exploration (no memory) vs private_continuity (with notebook). Compares action patterns, note usage, and continuity claims.</p>
+<div class="fields">
+<label>Decisions<input id="memory-decisions" type="number" min="6" max="120" value="18"></label>
+<label>Max output tokens<input id="memory-tokens" type="number" min="16" max="256" value="256"></label>
+</div>
+<p>Estimated cost: ~$0.02 for 18 decisions per condition (two runs).</p>
+<label class="check"><input id="memory-authorize" type="checkbox">I authorize this bounded paid comparison.</label>
+<button id="run-memory-comparison" type="button">Run memory comparison</button>
+<pre id="memory-comparison-result" hidden></pre>
+</div></details>
 </section><section id="inspection-empty"><h2>Select a run</h2><p>Choose a run on the left to see its progress, outcomes and decisions.</p></section>
 </div>
 </div><footer>Versioned worlds · private operator controls · experimental 0.2</footer>

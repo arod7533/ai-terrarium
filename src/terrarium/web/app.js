@@ -222,5 +222,19 @@ $("run-observer").addEventListener("click", async () => {
   } catch (error) { message(error.message); }
   finally { $("run-observer").disabled = false; }
 });
+$("run-memory-comparison").addEventListener("click", async () => {
+  if (!$("memory-authorize").checked) { message("Authorize the memory comparison first."); return; }
+  $("run-memory-comparison").disabled = true;
+  $("memory-comparison-result").hidden = true;
+  try {
+    const body = {decisions: Number($("memory-decisions").value), max_output_tokens: Number($("memory-tokens").value),
+      model: "mistralai/mistral-small-3.2-24b-instruct", endpoint: "deepinfra/fp8", authorize_paid: true};
+    const result = await api("/api/memory-comparison", body);
+    $("memory-comparison-result").textContent = JSON.stringify(result, null, 2);
+    $("memory-comparison-result").hidden = false;
+    message("Memory comparison completed.");
+  } catch (error) { message(error.message); }
+  finally { $("run-memory-comparison").disabled = false; }
+});
 if (token) refresh().catch(error => message(error.message));
 setInterval(() => { if (token && !$("controls").hidden && refreshPending === 0) refresh().catch(error => message(error.message)); }, 2000);
