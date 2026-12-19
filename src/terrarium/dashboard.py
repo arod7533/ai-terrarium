@@ -101,6 +101,23 @@ class MemoryComparisonSpec(BaseModel):
         return self
 
 
+class GenerationalPilotSpec(BaseModel):
+    """Specification for generational turnover pilot."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    generations: int = Field(default=2, ge=2, le=5)
+    decisions_per_generation: int = Field(default=120, ge=18, le=120)
+    model: str = Field(default="mistralai/mistral-small-3.2-24b-instruct", max_length=160)
+    endpoint: str = Field(default="deepinfra/fp8", max_length=160)
+    max_output_tokens: int = Field(default=256, ge=16, le=256)
+    authorize_paid: bool = False
+
+    @model_validator(mode="after")
+    def validate_payment(self):
+        if not self.authorize_paid:
+            raise ValueError("Generational pilot requires paid authorization")
+        return self
+
+
 class Controller:
     def __init__(self, directory, secret_file):
         self.directory = Path(directory)
@@ -373,6 +390,105 @@ class Controller:
             finally:
                 self.busy.release()
 
+    def generational_pilot(self, spec: GenerationalPilotSpec):
+        """Run generational turnover pilot.
+
+        Executes multiple generations with turnover between them.
+        Measures artifacts, transmission, and costs.
+        """
+        if not self.busy.acquire(blocking=False):
+            raise HTTPException(409, "Wait for the active run before starting pilot")
+        client = None
+        try:
+            client = client_for(read_api_key(self.secret_file))
+
+            from terrarium.generations import generational_turnover, measure_transmission
+            from terrarium.private_continuity import ContinuityWorld
+
+            generation_results = []
+            total_cost = 0
+            artifacts_by_generation = []
+
+            for gen in range(1, spec.generations + 1):
+                run_id = f"gen{gen}-{uuid4()}"
+
+                # Run this generation
+                provider = OpenRouterProvider.preflight(
+                    client,
+                    model=spec.model,
+                    endpoint=spec.endpoint,
+                    mode="tools",
+                    prompt_ceiling="1.0",
+                    completion_ceiling="5.0",
+                    max_output_tokens=spec.max_output_tokens,
+                    decision_limit=spec.decisions_per_generation,
+                    world_version="shared-v1",
+                    condition="private_continuity",
+                )
+
+                with Store(self.database) as store:
+                    create_provider_run(store, run_id, provider,
+                                        datetime.now(timezone.utc).strftime("%Y-%m"),
+                                        MONTHLY_CAP, spec.decisions_per_generation * 10000)
+                    records = advance_provider_run(store, run_id, provider,
+                                                   steps=spec.decisions_per_generation)
+
+                # Extract artifacts from this generation
+                gen_artifacts = []
+                for record in records:
+                    result = record.get("result", {})
+                    if result.get("status") == "wrote_note":
+                        gen_artifacts.append({
+                            "type": "note",
+                            "object_id": result.get("object_id"),
+                            "text": result.get("text"),
+                            "author": record.get("agent_id"),
+                            "generation": gen,
+                        })
+                artifacts_by_generation.append(gen_artifacts)
+
+                # Calculate cost
+                gen_cost = sum(r.get("inference_cost_microdollars", 0) for r in records)
+                total_cost += gen_cost
+
+                generation_results.append({
+                    "generation": gen,
+                    "run_id": run_id,
+                    "decisions": len(records),
+                    "cost_microdollars": gen_cost,
+                    "artifacts_created": len(gen_artifacts),
+                })
+
+                # Execute turnover if not the last generation
+                if gen < spec.generations:
+                    with Store(self.database) as store:
+                        state = store.snapshot(run_id)["state"]
+                        if not isinstance(state, ContinuityWorld):
+                            state = ContinuityWorld.model_validate(state.model_dump())
+                        state_after, boundary = generational_turnover(state, gen + 1)
+
+            return {
+                "pilot": "generational-turnover",
+                "generations": spec.generations,
+                "decisions_per_generation": spec.decisions_per_generation,
+                "generation_results": generation_results,
+                "artifacts_by_generation": artifacts_by_generation,
+                "total_cost_microdollars": total_cost,
+                "total_cost_usd": total_cost / 1_000_000,
+            }
+        except HTTPException:
+            raise
+        except (ValueError, Paused, ReadinessError) as error:
+            raise HTTPException(409, str(error)) from None
+        except Exception as error:
+            raise HTTPException(502, f"Generational pilot stopped ({type(error).__name__})") from None
+        finally:
+            try:
+                if client:
+                    client.close()
+            finally:
+                self.busy.release()
+
     def launch(self, spec, run_id=None):
         if not self.busy.acquire(blocking=False):
             raise HTTPException(409, "Another run is active. Pause it or wait for completion.")
@@ -559,6 +675,16 @@ def create_app(data_dir="/data", secret_file="/run/secrets/openrouter_api_key"):
         Requires paid authorization.
         """
         return app.state.control.memory_comparison(spec)
+
+    @app.post("/api/generational-pilot", dependencies=[Depends(authenticated)])
+    def generational_pilot(spec: GenerationalPilotSpec):
+        """Run generational turnover pilot.
+
+        Executes multiple generations with turnover between them.
+        Measures artifacts, transmission, and costs.
+        Requires paid authorization.
+        """
+        return app.state.control.generational_pilot(spec)
 
     return app
 

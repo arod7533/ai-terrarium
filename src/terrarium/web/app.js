@@ -277,5 +277,27 @@ $("run-memory-comparison").addEventListener("click", async () => {
     $("run-memory-comparison").textContent = "Run memory comparison";
   }
 });
+$("run-generational-pilot").addEventListener("click", async () => {
+  if (!$("pilot-authorize").checked) { message("Authorize the generational pilot first."); return; }
+  $("run-generational-pilot").disabled = true;
+  $("run-generational-pilot").textContent = "Running pilot…";
+  $("generational-pilot-result").hidden = true;
+  message("Generational pilot running… this may take several minutes.");
+  try {
+    const body = {generations: Number($("pilot-generations").value),
+      decisions_per_generation: Number($("pilot-decisions").value),
+      max_output_tokens: Number($("pilot-tokens").value),
+      model: "mistralai/mistral-small-3.2-24b-instruct", endpoint: "deepinfra/fp8", authorize_paid: true};
+    const result = await api("/api/generational-pilot", body);
+    $("generational-pilot-result").textContent = JSON.stringify(result, null, 2);
+    $("generational-pilot-result").hidden = false;
+    addCopyButtons();
+    message("Generational pilot completed.");
+  } catch (error) { message(error.message); }
+  finally {
+    $("run-generational-pilot").disabled = false;
+    $("run-generational-pilot").textContent = "Run generational pilot";
+  }
+});
 if (token) refresh().catch(error => message(error.message));
 setInterval(() => { if (token && !$("controls").hidden && refreshPending === 0) refresh().catch(error => message(error.message)); }, 2000);

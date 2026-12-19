@@ -53,6 +53,18 @@
 <button id="run-memory-comparison" type="button">Run memory comparison</button>
 <pre id="memory-comparison-result" hidden></pre>
 </div></details>
+<details id="generational-pilot" class="panel"><summary>Generational pilot · turnover experiment</summary><div class="panel-content">
+<p>Runs multiple generations with turnover between them. Tests whether artifacts emerge and whether new agents reference ancestral evidence.</p>
+<div class="fields">
+<label>Generations<input id="pilot-generations" type="number" min="2" max="5" value="2"></label>
+<label>Decisions per generation<input id="pilot-decisions" type="number" min="18" max="120" value="120"></label>
+<label>Max output tokens<input id="pilot-tokens" type="number" min="16" max="256" value="256"></label>
+</div>
+<p>Estimated cost: ~$0.12 for 2 generations (120 decisions each). ~$0.30 for 5 generations.</p>
+<label class="check"><input id="pilot-authorize" type="checkbox">I authorize this bounded paid pilot.</label>
+<button id="run-generational-pilot" type="button">Run generational pilot</button>
+<pre id="generational-pilot-result" hidden></pre>
+</div></details>
 <div class="workspace">
 <section class="history"><h2>Runs</h2><label>Search runs<input id="run-search" type="search" placeholder="ID, condition or status"></label><div id="runs"></div><div class="pager"><button id="runs-prev" type="button">Previous</button><span id="runs-page" aria-live="polite"></span><button id="runs-next" type="button">Next</button></div><p class="muted">Select a run to inspect. Restarting never resumes it.</p></section>
 <section id="inspector" hidden><div class="inspector-heading"><div><h2>Run inspector</h2><p id="run-status"></p></div><button id="close-inspector" type="button">Close</button></div>
