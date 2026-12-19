@@ -11,6 +11,31 @@ let refreshGeneration = 0;
 let refreshPending = 0;
 let inspectionGeneration = 0;
 let searchTimer;
+
+// Copy button helper for JSON pre elements
+function addCopyButtons() {
+  document.querySelectorAll("pre").forEach(pre => {
+    if (pre.querySelector(".copy-btn")) return; // Already has button
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(pre.textContent);
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = "Copy"; }, 2000);
+    });
+    pre.style.position = "relative";
+    btn.style.position = "absolute";
+    btn.style.top = "4px";
+    btn.style.right = "4px";
+    btn.style.padding = "2px 8px";
+    btn.style.fontSize = "12px";
+    btn.style.cursor = "pointer";
+    pre.appendChild(btn);
+  });
+}
+
 const RUN_PAGE_SIZE = 8;
 const EVENT_PAGE_SIZE = 15;
 const conditionName = value => ({baseline: "Original baseline", baseline_balanced: "Balanced baseline", exploration: "Exploration", private_continuity: "Exploration + private continuity", memory_diagnostic: "Memory diagnostic (assigned task)"}[value] || value);
@@ -106,6 +131,7 @@ async function inspect(id) {
   updateOptions("outcome-filter", [...new Set(run.decisions.map(r => r.result.status))].sort(), "All outcomes", [["Rejected or invalid", "issues"]]);
   renderEvents();
   if (selectedDecision !== null) showDecision(selectedDecision);
+  addCopyButtons();
 }
 function renderEvents() {
   if (!currentRun) return;
@@ -142,6 +168,7 @@ function showDecision(id) {
   $("decision-output").textContent = JSON.stringify({proposal: record.proposal, output: record.provider_metadata?.output,
     finish_reason: record.provider_metadata?.finish_reason, usage: record.usage}, null, 2);
   $("decision-raw").textContent = JSON.stringify(record, null, 2);
+  addCopyButtons();
 }
 for (const id of ["agent-filter", "outcome-filter"]) $(id).addEventListener("change", () => { eventPage = 0; renderEvents(); });
 $("events-prev").addEventListener("click", () => { eventPage--; renderEvents(); });
@@ -173,7 +200,7 @@ $("mode").addEventListener("change", () => {
   $("paid-fields").hidden = !paid; $("start").textContent = paid ? "Start authorized paid run" : "Start offline test";
 });
 $("readiness").addEventListener("click", async () => {
-  try { $("readiness-result").textContent = JSON.stringify(await api("/api/readiness", {}), null, 2); }
+  try { $("readiness-result").textContent = JSON.stringify(await api("/api/readiness", {}), null, 2); addCopyButtons(); }
   catch (error) { message(error.message); }
 });
 $("run-form").addEventListener("submit", async event => {
@@ -222,6 +249,7 @@ $("run-observer").addEventListener("click", async () => {
     const result = await api("/api/observer", body);
     $("observer-result").textContent = JSON.stringify(result, null, 2);
     $("observer-result").hidden = false;
+    addCopyButtons();
     message("Observer completed.");
   } catch (error) { message(error.message); }
   finally {
@@ -241,6 +269,7 @@ $("run-memory-comparison").addEventListener("click", async () => {
     const result = await api("/api/memory-comparison", body);
     $("memory-comparison-result").textContent = JSON.stringify(result, null, 2);
     $("memory-comparison-result").hidden = false;
+    addCopyButtons();
     message("Memory comparison completed.");
   } catch (error) { message(error.message); }
   finally {
