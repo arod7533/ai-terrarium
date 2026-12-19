@@ -28,6 +28,17 @@
 <label class="check"><input id="authorize" type="checkbox">I authorize this bounded paid run.</label>
 <p>Reservations are conservative. Unknown billing pauses the run. Local controls cannot guarantee the provider’s invoice; keep your provider key limit in place.</p>
 </div><button id="start">Start offline test</button></form></div></details>
+<details id="memory-comparison" class="panel"><summary>Memory comparison · exploration vs continuity</summary><div class="panel-content">
+<p>Creates two new matched experiments: exploration (no memory) vs private_continuity (with notebook). Compares action patterns, note usage, and continuity claims.</p>
+<div class="fields">
+<label>Decisions<input id="memory-decisions" type="number" min="6" max="120" value="18"></label>
+<label>Max output tokens<input id="memory-tokens" type="number" min="16" max="256" value="256"></label>
+</div>
+<p>Estimated cost: ~$0.02 for 18 decisions per condition (two runs). ~$0.03 for 120 decisions per condition.</p>
+<label class="check"><input id="memory-authorize" type="checkbox">I authorize this bounded paid comparison.</label>
+<button id="run-memory-comparison" type="button">Run memory comparison</button>
+<pre id="memory-comparison-result" hidden></pre>
+</div></details>
 <div class="workspace">
 <section class="history"><h2>Runs</h2><label>Search runs<input id="run-search" type="search" placeholder="ID, condition or status"></label><div id="runs"></div><div class="pager"><button id="runs-prev" type="button">Previous</button><span id="runs-page" aria-live="polite"></span><button id="runs-next" type="button">Next</button></div><p class="muted">Select a run to inspect. Restarting never resumes it.</p></section>
 <section id="inspector" hidden><div class="inspector-heading"><div><h2>Run inspector</h2><p id="run-status"></p></div><button id="close-inspector" type="button">Close</button></div>
@@ -50,17 +61,6 @@
 </div>
 <button id="run-observer" type="button">Run observer</button>
 <pre id="observer-result" hidden></pre>
-</div></details>
-<details id="memory-comparison-panel"><summary>Memory comparison · exploration vs continuity</summary><div class="panel-content">
-<p>Runs two matched experiments: exploration (no memory) vs private_continuity (with notebook). Compares action patterns, note usage, and continuity claims.</p>
-<div class="fields">
-<label>Decisions<input id="memory-decisions" type="number" min="6" max="120" value="18"></label>
-<label>Max output tokens<input id="memory-tokens" type="number" min="16" max="256" value="256"></label>
-</div>
-<p>Estimated cost: ~$0.02 for 18 decisions per condition (two runs).</p>
-<label class="check"><input id="memory-authorize" type="checkbox">I authorize this bounded paid comparison.</label>
-<button id="run-memory-comparison" type="button">Run memory comparison</button>
-<pre id="memory-comparison-result" hidden></pre>
 </div></details>
 </section><section id="inspection-empty"><h2>Select a run</h2><p>Choose a run on the left to see its progress, outcomes and decisions.</p></section>
 </div>
