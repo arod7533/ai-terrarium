@@ -203,5 +203,24 @@ $("revalidate").addEventListener("click", async () => {
   try { message((await api(`/api/runs/${selected}/revalidate`, {})).message); await refresh(); }
   catch (error) { message(error.message); }
 });
+$("observer-mode").addEventListener("change", () => {
+  $("observer-model-fields").hidden = $("observer-mode").value !== "model";
+});
+$("run-observer").addEventListener("click", async () => {
+  if (!selected) { message("Select a run first."); return; }
+  const useModel = $("observer-mode").value === "model";
+  if (useModel && !$("observer-authorize").checked) { message("Authorize the observer call first."); return; }
+  $("run-observer").disabled = true;
+  $("observer-result").hidden = true;
+  try {
+    const body = {run_id: selected, use_model: useModel, max_output_tokens: Number($("observer-tokens").value),
+      model: "mistralai/mistral-small-3.2-24b-instruct", endpoint: "deepinfra/fp8", authorize_paid: $("observer-authorize").checked};
+    const result = await api("/api/observer", body);
+    $("observer-result").textContent = JSON.stringify(result, null, 2);
+    $("observer-result").hidden = false;
+    message("Observer completed.");
+  } catch (error) { message(error.message); }
+  finally { $("run-observer").disabled = false; }
+});
 if (token) refresh().catch(error => message(error.message));
 setInterval(() => { if (token && !$("controls").hidden && refreshPending === 0) refresh().catch(error => message(error.message)); }, 2000);
