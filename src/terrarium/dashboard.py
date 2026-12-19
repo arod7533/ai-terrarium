@@ -26,6 +26,11 @@ from terrarium.provider_loop import advance_provider_run, create_provider_run
 from terrarium.providers.openrouter import OpenRouterProvider, PreflightError, client_for
 from terrarium.readiness import ReadinessError, check_readiness, read_api_key
 from terrarium.runner import summarize
+from terrarium.observer import (
+    run_full_evaluation,
+    ScriptedObserverProvider,
+    OpenRouterObserverProvider,
+)
 
 
 MONTHLY_CAP = 20_000_000
@@ -60,6 +65,23 @@ class RunSpec(BaseModel):
             raise ValueError("Single-agent runs allow at most 18 decisions and no route closure")
         if self.mode == "openrouter" and (not self.authorize_paid or not self.model.strip() or not self.endpoint.strip()):
             raise ValueError("Paid runs require authorization, an exact model ID and endpoint tag")
+        return self
+
+
+class ObserverSpec(BaseModel):
+    """Specification for observer measurement on an existing run."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    run_id: str = Field(min_length=1, max_length=160)
+    use_model: bool = False  # If True, call real model; if False, use scripted provider
+    model: str = Field(default="", max_length=160)
+    endpoint: str = Field(default="", max_length=160)
+    max_output_tokens: int = Field(default=512, ge=64, le=1024)
+    authorize_paid: bool = False
+
+    @model_validator(mode="after")
+    def validate_model_settings(self):
+        if self.use_model and (not self.authorize_paid or not self.model.strip() or not self.endpoint.strip()):
+            raise ValueError("Model observer requires authorization, model ID and endpoint")
         return self
 
 
@@ -163,6 +185,76 @@ class Controller:
             raise HTTPException(409, str(error)) from None
         except Exception as error:
             raise HTTPException(502, f"Recheck stopped ({type(error).__name__}); saved evidence and billing are unchanged.") from None
+        finally:
+            try:
+                if client:
+                    client.close()
+            finally:
+                self.busy.release()
+
+    def observe(self, spec: ObserverSpec):
+        """Run observer measurement on an existing run.
+
+        This is read-only and never affects the original run.
+        If use_model is True, makes one bounded model call.
+        """
+        if not self.busy.acquire(blocking=False):
+            raise HTTPException(409, "Wait for the active run before observing")
+        client = None
+        try:
+            with Store(self.database, readonly=True) as store:
+                # Verify the run exists and has decision records
+                world = store.connection.execute("SELECT manifest FROM runs WHERE run_id=?", (spec.run_id,)).fetchone()
+                if world is None:
+                    raise HTTPException(404, "Unknown run")
+                records = store.replay(spec.run_id)
+                if not records:
+                    raise HTTPException(409, "Run has no decision records to observe")
+
+            # Choose provider
+            if spec.use_model:
+                client = client_for(read_api_key(self.secret_file))
+                observer_provider = OpenRouterObserverProvider(
+                    client,
+                    model=spec.model,
+                    endpoint=spec.endpoint,
+                    prompt_ceiling="1.0",
+                    completion_ceiling="5.0",
+                    max_output_tokens=spec.max_output_tokens,
+                )
+            else:
+                observer_provider = ScriptedObserverProvider()
+
+            # Run the observer
+            start_time = monotonic()
+            result = run_full_evaluation(spec.run_id, records, provider=observer_provider)
+            elapsed_ms = (monotonic() - start_time) * 1000
+
+            # Build response
+            observer_report = result["observer_report"]
+            return {
+                "run_id": spec.run_id,
+                "observer_provider": observer_provider.manifest(),
+                "latency_ms": elapsed_ms,
+                "findings": [
+                    {
+                        "claim_type": f.claim_type,
+                        "event_ids": f.event_ids,
+                        "confidence": f.confidence,
+                        "reasoning": f.reasoning,
+                    }
+                    for f in observer_report.findings
+                ],
+                "baseline_comparison": result["baseline_comparison"],
+                "metrics": result["metrics"],
+                "deterministic_summary": result["deterministic_summary"],
+            }
+        except HTTPException:
+            raise
+        except (ValueError, Paused, ReadinessError) as error:
+            raise HTTPException(409, str(error)) from None
+        except Exception as error:
+            raise HTTPException(502, f"Observer stopped ({type(error).__name__})") from None
         finally:
             try:
                 if client:
@@ -338,6 +430,15 @@ def create_app(data_dir="/data", secret_file="/run/secrets/openrouter_api_key"):
     @app.post("/api/runs/{run_id}/revalidate", dependencies=[Depends(authenticated)])
     def revalidate(run_id: str):
         return app.state.control.revalidate(run_id)
+
+    @app.post("/api/observer", dependencies=[Depends(authenticated)])
+    def observe(spec: ObserverSpec):
+        """Run observer measurement on an existing run.
+
+        Read-only: never affects the original run.
+        Set use_model=true and authorize_paid=true to call a real model.
+        """
+        return app.state.control.observe(spec)
 
     return app
 
