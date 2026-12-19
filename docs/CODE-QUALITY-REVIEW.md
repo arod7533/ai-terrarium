@@ -92,11 +92,10 @@
 1. ✅ None — codebase is clean
 
 ### Short Term
-1. **Add tests for `generations.py`**
-   - Create `tests/test_generations.py`
-   - Test generational turnover
-   - Test artifact visibility control
-   - Test measurement framework
+1. ✅ **Add tests for `generations.py`** — COMPLETED
+   - Created `tests/test_generations.py` with 11 tests
+   - Tests generational turnover, artifact visibility, measurement framework
+   - All 208 tests now passing (197 + 11 new)
 
 ### Medium Term
 1. **Add API documentation**

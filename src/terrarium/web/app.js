@@ -20,18 +20,35 @@ function addCopyButtons() {
     btn.type = "button";
     btn.className = "copy-btn";
     btn.textContent = "Copy";
-    btn.addEventListener("click", async () => {
-      await navigator.clipboard.writeText(pre.textContent);
-      btn.textContent = "Copied!";
-      setTimeout(() => { btn.textContent = "Copy"; }, 2000);
+    btn.style.cssText = `
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      padding: 4px 8px;
+      font-size: 12px;
+      cursor: pointer;
+      background: #2a2a2a;
+      color: #fff;
+      border: 1px solid #555;
+      border-radius: 3px;
+      z-index: 10;
+    `;
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      try {
+        await navigator.clipboard.writeText(pre.textContent);
+        btn.textContent = "Copied!";
+        btn.style.background = "#4a4a4a";
+        setTimeout(() => {
+          btn.textContent = "Copy";
+          btn.style.background = "#2a2a2a";
+        }, 2000);
+      } catch (err) {
+        btn.textContent = "Failed";
+        setTimeout(() => { btn.textContent = "Copy"; }, 2000);
+      }
     });
     pre.style.position = "relative";
-    btn.style.position = "absolute";
-    btn.style.top = "4px";
-    btn.style.right = "4px";
-    btn.style.padding = "2px 8px";
-    btn.style.fontSize = "12px";
-    btn.style.cursor = "pointer";
     pre.appendChild(btn);
   });
 }
