@@ -1,6 +1,8 @@
 # ADR 009 — Gate durable execution on an embedded DBOS pilot
 
-Status: Proposed; no application implementation authorized.
+Status: **Not performed** — DBOS pilot was never executed. Kept for historical reference.
+
+**Note:** The DBOS pilot described in this ADR was never performed. The project proceeded with explicit recovery mechanisms instead. This ADR is retained for historical reference only. See `docs/releases/0.2/README.md` for the actual 0.2 implementation approach.
 
 ## Decision
 
