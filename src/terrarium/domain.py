@@ -26,6 +26,6 @@ def runtime(config):
         return ContinuityWorld, MemoryOnRules
     if version == "shared-v1" and config["context_version"] == "shared-generational-v1":
         return shared_world.SharedWorld, GenerationalAwarenessRules
-    if version == "shared-v1" and config["context_version"] == "shared-lifeboat-v1":
+    if version == "shared-v1" and config["context_version"] in ("shared-lifeboat-v1", "shared-lifeboat-v2"):
         return shared_world.SharedWorld, LifeboatRules
     raise ValueError("Unsupported world/context version")
