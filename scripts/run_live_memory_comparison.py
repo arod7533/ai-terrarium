@@ -60,10 +60,9 @@ def main():
         sys.exit(1)
 
     with Store(":memory:") as store:
-        # Run memory_on condition
-        print("Step 1: Running memory_on condition...", file=sys.stderr)
-        from terrarium.conditions import MemoryOnRules
-        from terrarium.private_continuity import ContinuityWorld
+        # Run memory_on condition (using exploration + private continuity)
+        print("Step 1: Running memory_on condition (exploration + private notebook)...", file=sys.stderr)
+        from terrarium.private_continuity import ContinuityWorld, ContinuityRules
         from terrarium.providers.openrouter import OpenRouterProvider
 
         memory_on_provider = OpenRouterProvider.preflight(
@@ -76,16 +75,15 @@ def main():
             max_output_tokens=MAX_OUTPUT_TOKENS,
             decision_limit=DECISIONS,
             world_version="shared-v1",
-            condition="memory_on",
+            condition="private_continuity",
         )
         start_time = time.time()
-        memory_on_records = run_memory_condition(store, "memory-on-live", "memory_on", memory_on_provider)
+        memory_on_records = run_memory_condition(store, "memory-on-live", "private_continuity", memory_on_provider)
         memory_on_time = (time.time() - start_time) * 1000
         print(f"  Completed {len(memory_on_records)} decisions in {memory_on_time:.0f}ms", file=sys.stderr)
 
-        # Run memory_off condition
-        print("Step 2: Running memory_off condition...", file=sys.stderr)
-        from terrarium.conditions import MemoryOffRules
+        # Run memory_off condition (using exploration without memory)
+        print("Step 2: Running memory_off condition (exploration only)...", file=sys.stderr)
 
         memory_off_provider = OpenRouterProvider.preflight(
             client,
@@ -97,10 +95,10 @@ def main():
             max_output_tokens=MAX_OUTPUT_TOKENS,
             decision_limit=DECISIONS,
             world_version="shared-v1",
-            condition="memory_off",
+            condition="exploration",
         )
         start_time = time.time()
-        memory_off_records = run_memory_condition(store, "memory-off-live", "memory_off", memory_off_provider)
+        memory_off_records = run_memory_condition(store, "memory-off-live", "exploration", memory_off_provider)
         memory_off_time = (time.time() - start_time) * 1000
         print(f"  Completed {len(memory_off_records)} decisions in {memory_off_time:.0f}ms", file=sys.stderr)
 
