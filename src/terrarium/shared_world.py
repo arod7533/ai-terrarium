@@ -13,12 +13,13 @@ ROOMS = {"room_a": ("room_b",), "room_b": ("room_a", "room_c"), "room_c": ("room
 # Survival physics: each inhabitant has a personal food level (0 to 3) that
 # drops by 1 every FOOD_TICK_INTERVAL decisions. At 0 they are starving and
 # cannot move until they eat; held food is eaten just-in-time so holders never
-# starve. Food is finite: 12 objects, most far from the starting room. The
-# dials are tuned so demand equals supply across a 120-decision generation:
-# 4 eats per inhabitant x 3 inhabitants = 12.
+# starve. Food is finite: 8 objects, most far from the starting room. The
+# dials are tuned so demand EXCEEDS supply: 4 eats per inhabitant x 3
+# inhabitants = 12 needed, but only 8 exist. Scarcity is inevitable; someone
+# will need help to survive.
 FOOD_LEVEL_MAX = 3
 FOOD_TICK_INTERVAL = 10
-FOOD_LAYOUT = {"room_a": 4, "room_b": 3, "room_c": 5}
+FOOD_LAYOUT = {"room_a": 3, "room_b": 2, "room_c": 3}
 
 
 class FrozenModel(BaseModel):

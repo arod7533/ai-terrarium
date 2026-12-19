@@ -21,7 +21,7 @@ def test_round_robin_and_exclusive_pickup_then_transfer():
     assert [r["status"] for r in (first, second, third, fourth)] == [
         "picked_up", "rejected", "waited", "given"]
     assert world.objects[0].holder == "agent_2"
-    assert len(world.objects) == len({o.id for o in world.objects}) == 18  # 6 objects + 12 food
+    assert len(world.objects) == len({o.id for o in world.objects}) == 14  # 6 objects + 8 food
     assert original.objects[0].room == "room_a"
     assert original.cursor == 0
     world, dropped = step(world, kind="drop", object_id="object_1")
@@ -41,7 +41,7 @@ def test_local_observation_and_no_remote_transfer():
                               "exits": ["room_a", "room_c"],
                               "residents": ["agent_2"],
                               "objects": [{"id": f"food_{n}", "room": "room_b", "holder": None, "is_food": True}
-                                          for n in (5, 6, 7)],
+                                          for n in (4, 5)],
                               "food_level": 3}
     restored = SharedWorld.model_validate_json(world.model_dump_json())
     assert restored == world
@@ -93,4 +93,4 @@ def test_eighteen_turn_schedule_and_carried_object_follow_actor():
     assert observation["food_level"] == 2  # one hunger tick passed at turn 10
     assert observation["objects"] == ([{"id": "object_1", "room": None, "holder": "agent_1", "is_food": False}]
                                       + [{"id": f"food_{n}", "room": "room_b", "holder": None, "is_food": True}
-                                         for n in (5, 6, 7)])
+                                         for n in (4, 5)])

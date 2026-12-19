@@ -35,7 +35,7 @@ def _wait(world, times):
 def test_food_objects_are_finite_and_scattered():
     world = initial_world()
     food = [o for o in world.objects if o.is_food]
-    assert len(food) == sum(FOOD_LAYOUT.values())
+    assert len(food) == sum(FOOD_LAYOUT.values()) == 8  # intentionally short of demand
     rooms = {}
     for o in food:
         rooms[o.room] = rooms.get(o.room, 0) + 1
@@ -167,14 +167,18 @@ def test_dropped_food_stays_food_and_persists():
 
 # --- scarcity tuning ---
 
-def test_supply_matches_demand_across_a_generation():
+def test_supply_is_deliberately_short_of_demand():
     # 120 decisions = 12 hunger ticks. Held food is eaten every 3 ticks, so an
-    # optimally fed inhabitant eats 4 times: 3 inhabitants x 4 = 12, equal to
-    # the food in the world. Break-even by design: sharing is survivable,
-    # hoarding starves someone.
+    # optimally fed inhabitant eats 4 times: 3 inhabitants x 4 = 12 needed.
+    # Only 8 food exists: someone will inevitably starve without help. This
+    # scarcity makes sharing and rescue mechanics the only path to survival.
     ticks = 120 // FOOD_TICK_INTERVAL
     demand_per_agent = ticks // FOOD_LEVEL_MAX
-    assert 3 * demand_per_agent == sum(FOOD_LAYOUT.values())
+    demand = 3 * demand_per_agent
+    supply = sum(FOOD_LAYOUT.values())
+    assert supply == 8
+    assert demand == 12
+    assert demand > supply  # scarcity is intentional
 
 
 # --- prompt ---
