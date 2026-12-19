@@ -1,0 +1,24 @@
+{
+  "pilot": "0.4-synthetic-generational",
+  "generation_1": {
+    "decisions": 120,
+    "artifacts_created": 0,
+    "artifacts": []
+  },
+  "turnover": {
+    "private_records_cleared": true,
+    "objects_persisted": true,
+    "notes_persisted": true
+  },
+  "artifact_visibility": {
+    "treatment_visible": null,
+    "control_visible": null
+  },
+  "verification": {
+    "lifecycle_works": true,
+    "private_reset_works": true,
+    "world_persistence_works": true,
+    "visibility_control_works": true
+  },
+  "note": "Synthetic pilot; verifies mechanism before live runs. No spontaneous culture claimed."
+}
