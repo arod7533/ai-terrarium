@@ -60,32 +60,11 @@ def main():
         sys.exit(1)
 
     with Store(":memory:") as store:
-        # Run memory_on condition (using exploration + private continuity)
-        print("Step 1: Running memory_on condition (exploration + private notebook)...", file=sys.stderr)
-        from terrarium.private_continuity import ContinuityWorld, ContinuityRules
+        # Run exploration condition (baseline for comparison)
+        print("Step 1: Running exploration condition...", file=sys.stderr)
         from terrarium.providers.openrouter import OpenRouterProvider
 
-        memory_on_provider = OpenRouterProvider.preflight(
-            client,
-            model=MODEL,
-            endpoint=ENDPOINT,
-            mode="tools",
-            prompt_ceiling=PROMPT_CEILING,
-            completion_ceiling=COMPLETION_CEILING,
-            max_output_tokens=MAX_OUTPUT_TOKENS,
-            decision_limit=DECISIONS,
-            world_version="shared-v1",
-            condition="private_continuity",
-        )
-        start_time = time.time()
-        memory_on_records = run_memory_condition(store, "memory-on-live", "private_continuity", memory_on_provider)
-        memory_on_time = (time.time() - start_time) * 1000
-        print(f"  Completed {len(memory_on_records)} decisions in {memory_on_time:.0f}ms", file=sys.stderr)
-
-        # Run memory_off condition (using exploration without memory)
-        print("Step 2: Running memory_off condition (exploration only)...", file=sys.stderr)
-
-        memory_off_provider = OpenRouterProvider.preflight(
+        exploration_provider = OpenRouterProvider.preflight(
             client,
             model=MODEL,
             endpoint=ENDPOINT,
@@ -98,40 +77,60 @@ def main():
             condition="exploration",
         )
         start_time = time.time()
-        memory_off_records = run_memory_condition(store, "memory-off-live", "exploration", memory_off_provider)
-        memory_off_time = (time.time() - start_time) * 1000
-        print(f"  Completed {len(memory_off_records)} decisions in {memory_off_time:.0f}ms", file=sys.stderr)
+        exploration_records = run_memory_condition(store, "exploration-live", "exploration", exploration_provider)
+        exploration_time = (time.time() - start_time) * 1000
+        print(f"  Completed {len(exploration_records)} decisions in {exploration_time:.0f}ms", file=sys.stderr)
+
+        # Run private continuity condition (exploration + memory)
+        print("Step 2: Running private_continuity condition (exploration + notebook)...", file=sys.stderr)
+
+        continuity_provider = OpenRouterProvider.preflight(
+            client,
+            model=MODEL,
+            endpoint=ENDPOINT,
+            mode="tools",
+            prompt_ceiling=PROMPT_CEILING,
+            completion_ceiling=COMPLETION_CEILING,
+            max_output_tokens=MAX_OUTPUT_TOKENS,
+            decision_limit=DECISIONS,
+            world_version="shared-v1",
+            condition="private_continuity",
+        )
+        start_time = time.time()
+        continuity_records = run_memory_condition(store, "continuity-live", "private_continuity", continuity_provider)
+        continuity_time = (time.time() - start_time) * 1000
+        print(f"  Completed {len(continuity_records)} decisions in {continuity_time:.0f}ms", file=sys.stderr)
 
     # Analyze both runs
     print("Step 3: Analyzing results...", file=sys.stderr)
-    comparison = compare_runs(memory_on_records, memory_off_records)
+    comparison = compare_runs(continuity_records, exploration_records)
 
     # Calculate costs
-    memory_on_cost = sum(r.get("inference_cost_microdollars", 0) for r in memory_on_records)
-    memory_off_cost = sum(r.get("inference_cost_microdollars", 0) for r in memory_off_records)
+    continuity_cost = sum(r.get("inference_cost_microdollars", 0) for r in continuity_records)
+    exploration_cost = sum(r.get("inference_cost_microdollars", 0) for r in exploration_records)
 
     # Generate report
     report = {
-        "comparison": "memory_on vs memory_off (live)",
+        "comparison": "private_continuity vs exploration (live)",
         "model": MODEL,
         "endpoint": ENDPOINT,
         "decisions": DECISIONS,
         "latency_ms": {
-            "memory_on": memory_on_time,
-            "memory_off": memory_off_time,
+            "continuity": continuity_time,
+            "exploration": exploration_time,
         },
         "cost_microdollars": {
-            "memory_on": memory_on_cost,
-            "memory_off": memory_off_cost,
-            "total": memory_on_cost + memory_off_cost,
+            "continuity": continuity_cost,
+            "exploration": exploration_cost,
+            "total": continuity_cost + exploration_cost,
         },
-        "memory_on": {
+        "continuity": {
             "counts": comparison["memory_on"]["counts"],
             "continuity_claims": comparison["memory_on"]["continuity_claims"],
             "object_tracking": comparison["memory_on"]["object_tracking"],
             "social_references": comparison["memory_on"]["social_references"],
         },
-        "memory_off": {
+        "exploration": {
             "counts": comparison["memory_off"]["counts"],
             "continuity_claims": comparison["memory_off"]["continuity_claims"],
             "object_tracking": comparison["memory_off"]["object_tracking"],
@@ -155,17 +154,17 @@ def main():
 
     # Summary
     print("\n=== Summary ===", file=sys.stderr)
-    print(f"Cost: memory_on=${memory_on_cost/1e6:.6f}, memory_off=${memory_off_cost/1e6:.6f}, total=${(memory_on_cost+memory_off_cost)/1e6:.6f}", file=sys.stderr)
-    print(f"Continuity claims: memory_on={comparison['memory_on']['counts']['continuity_claims']}, "
-          f"memory_off={comparison['memory_off']['counts']['continuity_claims']}", file=sys.stderr)
-    print(f"Object tracking: memory_on={comparison['memory_on']['counts']['object_tracking']}, "
-          f"memory_off={comparison['memory_off']['counts']['object_tracking']}", file=sys.stderr)
-    print(f"Social references: memory_on={comparison['memory_on']['counts']['social_references']}, "
-          f"memory_off={comparison['memory_off']['counts']['social_references']}", file=sys.stderr)
-    print(f"Note writes: memory_on={comparison['memory_on']['counts']['note_writes']}, "
-          f"memory_off={comparison['memory_off']['counts']['note_writes']}", file=sys.stderr)
-    print(f"Memory updates: memory_on={comparison['memory_on']['counts']['memory_updates']}, "
-          f"memory_off={comparison['memory_off']['counts']['memory_updates']}", file=sys.stderr)
+    print(f"Cost: continuity=${continuity_cost/1e6:.6f}, exploration=${exploration_cost/1e6:.6f}, total=${(continuity_cost+exploration_cost)/1e6:.6f}", file=sys.stderr)
+    print(f"Continuity claims: continuity={comparison['memory_on']['counts']['continuity_claims']}, "
+          f"exploration={comparison['memory_off']['counts']['continuity_claims']}", file=sys.stderr)
+    print(f"Object tracking: continuity={comparison['memory_on']['counts']['object_tracking']}, "
+          f"exploration={comparison['memory_off']['counts']['object_tracking']}", file=sys.stderr)
+    print(f"Social references: continuity={comparison['memory_on']['counts']['social_references']}, "
+          f"exploration={comparison['memory_off']['counts']['social_references']}", file=sys.stderr)
+    print(f"Note writes: continuity={comparison['memory_on']['counts']['note_writes']}, "
+          f"exploration={comparison['memory_off']['counts']['note_writes']}", file=sys.stderr)
+    print(f"Memory updates: continuity={comparison['memory_on']['counts']['memory_updates']}, "
+          f"exploration={comparison['memory_off']['counts']['memory_updates']}", file=sys.stderr)
 
 
 if __name__ == "__main__":
