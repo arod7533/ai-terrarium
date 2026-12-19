@@ -94,8 +94,8 @@ def main():
           f"memory_off={comparison['memory_off']['counts']['object_tracking']}", file=sys.stderr)
     print(f"Social references: memory_on={comparison['memory_on']['counts']['social_references']}, "
           f"memory_off={comparison['memory_off']['counts']['social_references']}", file=sys.stderr)
-    print(f"Note writes: memory_on={comparison['memory_on']['counts']['note_writes']}, "
-          f"memory_off={comparison['memory_off']['counts']['note_writes']}", file=sys.stderr)
+    print(f"Message writes: memory_on={comparison['memory_on']['counts']['message_writes']}, "
+          f"memory_off={comparison['memory_off']['counts']['message_writes']}", file=sys.stderr)
     print(f"Memory updates: memory_on={comparison['memory_on']['counts']['memory_updates']}, "
           f"memory_off={comparison['memory_off']['counts']['memory_updates']}", file=sys.stderr)
 

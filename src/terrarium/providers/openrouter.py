@@ -249,8 +249,8 @@ class OpenRouterProvider:
                     "drop": "Drop an object you hold onto the floor here. Arguments: object_id only.",
                     "give": "Transfer an object you hold to another resident here. Arguments: object_id and recipient.",
                     "speak": "Say a short message to residents here. Arguments: text only.",
-                    "read_note": "Read a note on a local floor object or an object you hold. Arguments: object_id only.",
-                    "write_note": "Write or revise a note on an accessible object. Arguments: object_id and text.",
+                    "read_message": "Read a message on a local floor object or an object you hold. Arguments: object_id only.",
+                    "leave_message": "Leave or revise a message on an accessible object. Arguments: object_id and text.",
                     "update_private_record": "Replace your private record. Arguments: text only; empty text clears it.",
                 }
                 payload["tools"] = []
@@ -271,8 +271,8 @@ class OpenRouterProvider:
                 "move": "Move through an observed exit.", "wait": "Remain in place.",
                 "pick_up": "Pick up a floor object here.", "drop": "Drop an object you hold here.",
                 "give": "Give an object you hold to another resident here.",
-                "speak": "Say a message to residents here.", "read_note": "Read an accessible object's note.",
-                "write_note": "Write or revise an accessible object's note.",
+                "speak": "Say a message to residents here.", "read_message": "Read an accessible object's message.",
+                "leave_message": "Leave or revise an accessible object's message.",
                 "update_private_record": "Replace your private record; empty text clears it.",
             }
             for tool in payload["tools"]:

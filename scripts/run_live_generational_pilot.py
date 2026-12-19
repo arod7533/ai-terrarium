@@ -73,13 +73,13 @@ def run_generation_live(store, run_id, generation, client):
 
 
 def extract_artifacts(records):
-    """Extract public notes and other artifacts from generation records."""
+    """Extract public messages and other artifacts from generation records."""
     artifacts = []
     for record in records:
         result = record.get("result", {})
-        if result.get("status") == "wrote_note":
+        if result.get("status") == "written":
             artifacts.append({
-                "type": "note",
+                "type": "message",
                 "object_id": result.get("object_id"),
                 "text": result.get("text"),
                 "author": record.get("agent_id"),
@@ -125,9 +125,9 @@ def main():
         # Step 2: Analyze Generation 1 artifacts
         print("Step 2: Analyzing Generation 1 artifacts...", file=sys.stderr)
         gen1_artifacts = extract_artifacts(gen1_records)
-        print(f"  Found {len(gen1_artifacts)} public notes", file=sys.stderr)
+        print(f"  Found {len(gen1_artifacts)} public messages", file=sys.stderr)
         for artifact in gen1_artifacts:
-            print(f"    - Note on {artifact['object_id']} by {artifact['author']}", file=sys.stderr)
+            print(f"    - Message on {artifact['object_id']} by {artifact['author']}", file=sys.stderr)
 
         # Step 3: Execute generational turnover
         print("Step 3: Executing generational turnover...", file=sys.stderr)
@@ -140,9 +140,9 @@ def main():
 
         # Verify world state persisted
         objects_persisted = len(state_after_turnover.objects) == len(state_after_gen1.objects)
-        notes_persisted = len(state_after_turnover.notes) == len(state_after_gen1.notes)
+        messages_persisted = len(state_after_turnover.messages) == len(state_after_gen1.messages)
         print(f"  Objects persisted: {objects_persisted}", file=sys.stderr)
-        print(f"  Notes persisted: {notes_persisted}", file=sys.stderr)
+        print(f"  Messages persisted: {messages_persisted}", file=sys.stderr)
 
         # Step 4: Test artifact visibility control
         print("Step 4: Testing artifact visibility control...", file=sys.stderr)
@@ -159,7 +159,7 @@ def main():
         else:
             treatment_visible = None
             control_visible = None
-            print("  No artifacts to test visibility (Gen 1 wrote no notes)", file=sys.stderr)
+            print("  No artifacts to test visibility (Gen 1 wrote no messages)", file=sys.stderr)
 
         # Step 5: Run Generation 2
         print("Step 5: Running Generation 2 (120 decisions)...", file=sys.stderr)
@@ -202,7 +202,7 @@ def main():
         "turnover": {
             "private_records_cleared": len(state_after_turnover.private_records) == 0,
             "objects_persisted": objects_persisted,
-            "notes_persisted": notes_persisted,
+            "messages_persisted": messages_persisted,
         },
         "artifact_visibility": {
             "treatment_visible": treatment_visible,
@@ -214,7 +214,7 @@ def main():
         "verification": {
             "lifecycle_works": True,
             "private_reset_works": len(state_after_turnover.private_records) == 0,
-            "world_persistence_works": objects_persisted and notes_persisted,
+            "world_persistence_works": objects_persisted and messages_persisted,
             "visibility_control_works": True,
             "artifacts_emerged": len(gen1_artifacts) > 0,
             "transmission_measured": True,

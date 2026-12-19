@@ -32,8 +32,8 @@ def state_with_private_records(continuity_state):
         **{
             **continuity_state.model_dump(),
             "private_records": (
-                PrivateRecord(agent_id="agent_1", revision=1, text="test note 1"),
-                PrivateRecord(agent_id="agent_2", revision=1, text="test note 2"),
+                PrivateRecord(agent_id="agent_1", revision=1, text="test message 1"),
+                PrivateRecord(agent_id="agent_2", revision=1, text="test message 2"),
             ),
         }
     )
@@ -73,8 +73,8 @@ def test_generational_turnover_preserves_world_state(continuity_state):
     # Objects should persist
     assert len(state.objects) == len(continuity_state.objects)
 
-    # Notes should persist
-    assert len(state.notes) == len(continuity_state.notes)
+    # Messages should persist
+    assert len(state.messages) == len(continuity_state.messages)
 
     # Residents should persist (same IDs, new instances)
     assert len(state.residents) == len(continuity_state.residents)
@@ -82,7 +82,7 @@ def test_generational_turnover_preserves_world_state(continuity_state):
 
 def test_check_artifact_visibility_generation_1(continuity_state):
     """Test that Generation 1 sees everything."""
-    artifact = {"type": "note", "text": "test"}
+    artifact = {"type": "message", "text": "test"}
 
     visible = check_artifact_visibility(
         "agent_1", artifact, generation=1, condition="treatment"
@@ -97,7 +97,7 @@ def test_check_artifact_visibility_generation_1(continuity_state):
 
 def test_check_artifact_visibility_treatment(continuity_state):
     """Test that treatment condition allows access to ancestral artifacts."""
-    artifact = {"type": "note", "text": "test"}
+    artifact = {"type": "message", "text": "test"}
 
     visible = check_artifact_visibility(
         "agent_1", artifact, generation=2, condition="treatment"
@@ -107,7 +107,7 @@ def test_check_artifact_visibility_treatment(continuity_state):
 
 def test_check_artifact_visibility_control(continuity_state):
     """Test that control condition hides ancestral artifacts."""
-    artifact = {"type": "note", "text": "test"}
+    artifact = {"type": "message", "text": "test"}
 
     visible = check_artifact_visibility(
         "agent_1", artifact, generation=2, condition="control"
@@ -117,7 +117,7 @@ def test_check_artifact_visibility_control(continuity_state):
 
 def test_check_artifact_visibility_neutral(continuity_state):
     """Test that neutral condition shows scrambled content."""
-    artifact = {"type": "note", "text": "test"}
+    artifact = {"type": "message", "text": "test"}
 
     visible = check_artifact_visibility(
         "agent_1", artifact, generation=2, condition="neutral"
@@ -127,7 +127,7 @@ def test_check_artifact_visibility_neutral(continuity_state):
 
 def test_check_artifact_visibility_invalid_condition(continuity_state):
     """Test that invalid condition raises error."""
-    artifact = {"type": "note", "text": "test"}
+    artifact = {"type": "message", "text": "test"}
 
     with pytest.raises(ValueError, match="Unknown condition"):
         check_artifact_visibility(
@@ -148,9 +148,9 @@ def test_measure_transmission_empty_inputs():
 
 def test_measure_transmission_placeholder():
     """Test transmission measurement placeholder implementation."""
-    gen1_actions = [{"agent_id": "agent_1", "action": "wrote_note"}]
-    gen2_actions = [{"agent_id": "agent_1", "action": "read_note"}]
-    artifacts = [{"type": "note", "text": "test"}]
+    gen1_actions = [{"agent_id": "agent_1", "action": "left_message"}]
+    gen2_actions = [{"agent_id": "agent_1", "action": "read_message"}]
+    artifacts = [{"type": "message", "text": "test"}]
 
     result = measure_transmission(gen1_actions, gen2_actions, artifacts)
 

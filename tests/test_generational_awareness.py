@@ -46,7 +46,7 @@ def test_generational_awareness_prompt_includes_ancestral_connection(shared_stat
 
     # Check for ancestral connection
     assert "previous generations" in instructions.lower()
-    assert "public notes" in instructions.lower()
+    assert "public messages" in instructions.lower()
     assert "learn from their experiences" in instructions.lower()
 
 

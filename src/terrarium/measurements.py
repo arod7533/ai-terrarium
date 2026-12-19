@@ -21,7 +21,7 @@ def measure(records):
         "by_agent": {actor: dict(Counter(r["result"]["status"] for r in records if r["agent_id"] == actor))
                      for actor in sorted({r["agent_id"] for r in records})},
         "object_transfers": outcomes["given"], "utterances": outcomes["spoke"],
-        "note_reads": outcomes["read"], "note_writes": outcomes["written"],
+        "message_reads": outcomes["read"], "message_writes": outcomes["written"],
         "prompt_tokens": tokens("prompt_tokens"), "completion_tokens": tokens("completion_tokens"),
         "latency_ms": {"samples": len(latencies),
             "mean": sum(latencies) / len(latencies) if latencies else None,

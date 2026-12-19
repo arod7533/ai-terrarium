@@ -79,10 +79,10 @@ SHARED_SCRIPT = [
     {"kind": "speak", "text": "I will give object_1 to agent_3."},
     {"kind": "wait"},
     {"kind": "give", "object_id": "object_1", "recipient": "agent_3"},
-    {"kind": "write_note", "object_id": "object_2", "text": "Object_1 was given to agent_3."},
+    {"kind": "leave_message", "object_id": "object_2", "text": "Object_1 was given to agent_3."},
     {"kind": "move", "destination": "room_b"},
     {"kind": "move", "destination": "room_c"},  # no A-C doorway
-    {"kind": "read_note", "object_id": "object_2"},
+    {"kind": "read_message", "object_id": "object_2"},
     {"kind": "drop", "object_id": "object_1"},
     {"kind": "move", "destination": "room_b"},
     {"kind": "move", "destination": "room_b"},

@@ -161,8 +161,8 @@ def main():
           f"exploration={comparison['memory_off']['counts']['object_tracking']}", file=sys.stderr)
     print(f"Social references: continuity={comparison['memory_on']['counts']['social_references']}, "
           f"exploration={comparison['memory_off']['counts']['social_references']}", file=sys.stderr)
-    print(f"Note writes: continuity={comparison['memory_on']['counts']['note_writes']}, "
-          f"exploration={comparison['memory_off']['counts']['note_writes']}", file=sys.stderr)
+    print(f"Message writes: continuity={comparison['memory_on']['counts']['message_writes']}, "
+          f"exploration={comparison['memory_off']['counts']['message_writes']}", file=sys.stderr)
     print(f"Memory updates: continuity={comparison['memory_on']['counts']['memory_updates']}, "
           f"exploration={comparison['memory_off']['counts']['memory_updates']}", file=sys.stderr)
 

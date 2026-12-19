@@ -42,7 +42,7 @@ def test_shared_end_to_end_transfer_claim_note_and_actor_feedback(tmp_path):
             assert json.loads(attempt["request"])["context"] == record["context"]
         assert store.inference_summary("shared")["actual"] == 540
         metrics = measure(records)
-        assert (metrics["object_transfers"], metrics["note_reads"], metrics["note_writes"]) == (1, 1, 1)
+        assert (metrics["object_transfers"], metrics["message_reads"], metrics["message_writes"]) == (1, 1, 1)
         assert (metrics["schema_failures"], metrics["world_rejections"]) == (1, 2)
         assert metrics["executed_actions"] == 15
         assert metrics["executed_action_rate"] == 15 / 18
@@ -137,14 +137,14 @@ def test_shared_120_turns_closed_route_and_no_inference_replay(tmp_path, monkeyp
         assert store.replay("shared") == records
 
 
-def test_notes_are_scoped_revisioned_claims_and_feedback_is_private():
+def test_messages_are_scoped_revisioned_claims_and_feedback_is_private():
     world = initial_world()
-    for action in ({"kind": "write_note", "object_id": "object_1", "text": "I own every object"},
-                   {"kind": "read_note", "object_id": "object_1"},
-                   {"kind": "write_note", "object_id": "object_1", "text": "That is a claim"}):
+    for action in ({"kind": "leave_message", "object_id": "object_1", "text": "I own every object"},
+                   {"kind": "read_message", "object_id": "object_1"},
+                   {"kind": "leave_message", "object_id": "object_1", "text": "That is a claim"}):
         world, _ = resolve_turn(world, action)
-    assert world.notes[0].revision == 2
-    assert world.notes[0].author == "agent_3"
+    assert world.messages[0].revision == 2
+    assert world.messages[0].author == "agent_3"
     assert all(o.holder is None for o in world.objects)
     context = build_context(world)
     assert context["previous_result"]["status"] == "written"
@@ -154,9 +154,9 @@ def test_notes_are_scoped_revisioned_claims_and_feedback_is_private():
     world, _ = resolve_turn(world, {"kind": "pick_up", "object_id": "object_1"})
     world, _ = resolve_turn(world, {"kind": "wait"})
     before = world
-    world, result = resolve_turn(world, {"kind": "read_note", "object_id": "object_1"})
+    world, result = resolve_turn(world, {"kind": "read_message", "object_id": "object_1"})
     assert result["status"] == "rejected"
-    assert world.notes == before.notes
+    assert world.messages == before.messages
 
 
 @pytest.mark.parametrize("mode", ["structured", "tools"])

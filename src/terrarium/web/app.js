@@ -58,7 +58,7 @@ function addCopyButtons() {
 
 const RUN_PAGE_SIZE = 8;
 const EVENT_PAGE_SIZE = 15;
-const conditionName = value => ({baseline: "Original baseline", baseline_balanced: "Balanced baseline", exploration: "Exploration", private_continuity: "Exploration + private continuity", memory_diagnostic: "Memory diagnostic (assigned task)", generational_awareness: "Generational awareness", lifeboat: "Lifeboat (finite energy)"}[value] || value);
+const conditionName = value => ({baseline: "Original baseline", baseline_balanced: "Balanced baseline", exploration: "Exploration", private_continuity: "Exploration + private continuity", memory_diagnostic: "Memory diagnostic (assigned task)", generational_awareness: "Generational awareness", lifeboat: "Lifeboat (finite strength)"}[value] || value);
 const usd = micro => `$${((micro || 0) / 1e6).toFixed(6)}`;
 function node(tag, text, className) {
   const element = document.createElement(tag);

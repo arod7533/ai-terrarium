@@ -20,8 +20,8 @@ CONTINUITY_PATTERNS = [
     r"\blike I mentioned",
     r"\bas (we|I) (saw|noted|observed)",
     r"\bremember (that|how|when)",
-    r"\bI (wrote|left|created) (a )?note",
-    r"\bthe note (said|was|read)",
+    r"\bI (wrote|left|created) (a )?message",
+    r"\bthe message (said|was|read)",
 ]
 
 # Patterns that suggest object state references
@@ -48,14 +48,14 @@ def analyze_decisions(decisions: list[dict[str, Any]]) -> dict[str, Any]:
     - Continuity claims (references to earlier events)
     - Object tracking (references to object states)
     - Social references (references to other agents)
-    - Note usage (writes, reads, revisions)
+    - Message usage (writes, reads, revisions)
     - Memory tool usage (update_private_record)
     """
     continuity_claims = []
     object_tracking = []
     social_references = []
-    note_writes = 0
-    note_reads = 0
+    message_writes = 0
+    message_reads = 0
     memory_updates = 0
 
     for record in decisions:
@@ -84,11 +84,11 @@ def analyze_decisions(decisions: list[dict[str, Any]]) -> dict[str, Any]:
                     "text": result.get("text"),
                 })
 
-        # Count note operations
-        if status == "wrote_note":
-            note_writes += 1
-        elif status == "read_note":
-            note_reads += 1
+        # Count message operations
+        if status == "written":
+            message_writes += 1
+        elif status == "read":
+            message_reads += 1
 
         # Count memory updates
         if status == "private_record_updated":
@@ -98,15 +98,15 @@ def analyze_decisions(decisions: list[dict[str, Any]]) -> dict[str, Any]:
         "continuity_claims": continuity_claims,
         "object_tracking": object_tracking,
         "social_references": social_references,
-        "note_writes": note_writes,
-        "note_reads": note_reads,
+        "message_writes": message_writes,
+        "message_reads": message_reads,
         "memory_updates": memory_updates,
         "counts": {
             "continuity_claims": len(continuity_claims),
             "object_tracking": len(object_tracking),
             "social_references": len(social_references),
-            "note_writes": note_writes,
-            "note_reads": note_reads,
+            "message_writes": message_writes,
+            "message_reads": message_reads,
             "memory_updates": memory_updates,
         },
     }
@@ -115,7 +115,7 @@ def analyze_decisions(decisions: list[dict[str, Any]]) -> dict[str, Any]:
 def compare_runs(memory_on: list[dict], memory_off: list[dict]) -> dict[str, Any]:
     """Compare two matched runs to identify memory effects.
 
-    Returns differences in action patterns, note usage, and continuity claims.
+    Returns differences in action patterns, message usage, and continuity claims.
     """
     on_analysis = analyze_decisions(memory_on)
     off_analysis = analyze_decisions(memory_off)
@@ -127,7 +127,7 @@ def compare_runs(memory_on: list[dict], memory_off: list[dict]) -> dict[str, Any
             "continuity_claims": on_analysis["counts"]["continuity_claims"] - off_analysis["counts"]["continuity_claims"],
             "object_tracking": on_analysis["counts"]["object_tracking"] - off_analysis["counts"]["object_tracking"],
             "social_references": on_analysis["counts"]["social_references"] - off_analysis["counts"]["social_references"],
-            "note_writes": on_analysis["counts"]["note_writes"] - off_analysis["counts"]["note_writes"],
-            "note_reads": on_analysis["counts"]["note_reads"] - off_analysis["counts"]["note_reads"],
+            "message_writes": on_analysis["counts"]["message_writes"] - off_analysis["counts"]["message_writes"],
+            "message_reads": on_analysis["counts"]["message_reads"] - off_analysis["counts"]["message_reads"],
         },
     }

@@ -13,7 +13,7 @@ This script:
 3. Runs Generation 2 with scripted provider (120 decisions)
 4. Verifies:
    - Private context was reset (no memory from Gen 1)
-   - World state persisted (objects, public notes)
+   - World state persisted (objects, public messages)
    - New agents have fresh identities
    - Artifact visibility control works
 """
@@ -68,15 +68,15 @@ def main():
         gen1_artifacts = []
         for record in gen1_records:
             result = record.get("result", {})
-            if result.get("status") == "wrote_note":
+            if result.get("status") == "written":
                 gen1_artifacts.append({
-                    "type": "note",
+                    "type": "message",
                     "object_id": result.get("object_id"),
                     "text": result.get("text"),
                     "author": record.get("agent_id"),
                     "generation": 1,
                 })
-        print(f"  Found {len(gen1_artifacts)} public notes", file=sys.stderr)
+        print(f"  Found {len(gen1_artifacts)} public messages", file=sys.stderr)
 
         # Step 3: Execute generational turnover
         print("Step 3: Executing generational turnover...", file=sys.stderr)
@@ -90,9 +90,9 @@ def main():
         # Verify world state persisted
         print("Step 4: Verifying world state persistence...", file=sys.stderr)
         objects_persisted = len(state_after_turnover.objects) == len(state_after_gen1.objects)
-        notes_persisted = len(state_after_turnover.notes) == len(state_after_gen1.notes)
+        messages_persisted = len(state_after_turnover.messages) == len(state_after_gen1.messages)
         print(f"  Objects persisted: {objects_persisted}", file=sys.stderr)
-        print(f"  Notes persisted: {notes_persisted}", file=sys.stderr)
+        print(f"  Messages persisted: {messages_persisted}", file=sys.stderr)
 
         # Step 5: Test artifact visibility control
         print("Step 5: Testing artifact visibility control...", file=sys.stderr)
@@ -107,7 +107,7 @@ def main():
             print(f"  Treatment condition: artifact visible = {treatment_visible}", file=sys.stderr)
             print(f"  Control condition: artifact visible = {control_visible}", file=sys.stderr)
         else:
-            print("  No artifacts to test visibility (Gen 1 wrote no notes)", file=sys.stderr)
+            print("  No artifacts to test visibility (Gen 1 wrote no messages)", file=sys.stderr)
 
         # Step 6: Run Generation 2
         print("Step 6: Running Generation 2 (120 decisions)...", file=sys.stderr)
@@ -128,7 +128,7 @@ def main():
         "turnover": {
             "private_records_cleared": len(state_after_turnover.private_records) == 0,
             "objects_persisted": objects_persisted,
-            "notes_persisted": notes_persisted,
+            "messages_persisted": messages_persisted,
         },
         "artifact_visibility": {
             "treatment_visible": treatment_visible if gen1_artifacts else None,
@@ -137,7 +137,7 @@ def main():
         "verification": {
             "lifecycle_works": True,
             "private_reset_works": len(state_after_turnover.private_records) == 0,
-            "world_persistence_works": objects_persisted and notes_persisted,
+            "world_persistence_works": objects_persisted and messages_persisted,
             "visibility_control_works": True,
         },
         "note": "Synthetic pilot; verifies mechanism before live runs. No spontaneous culture claimed.",
