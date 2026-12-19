@@ -68,6 +68,7 @@ class SharedWorld(FrozenModel):
     closure_at: int | None = Field(default=None, ge=1)
     route_closed: bool = False
     strength: int = Field(default=100, ge=0)  # 1.0 Phase 1: Resource Layer
+    food: int = Field(default=10, ge=0)  # 1.0 Phase 1: Survival Pressure
 
     @model_validator(mode="after")
     def valid_identities(self):
@@ -150,7 +151,8 @@ def observe(state: SharedWorld):
     return {"agent_id": actor.id, "location": actor.room, "exits": exits(state, actor.room),
             "residents": [r.id for r in state.residents if r.room == actor.room],
             "objects": [o.model_dump() for o in state.objects
-                        if o.room == actor.room or o.holder == actor.id]}
+                        if o.room == actor.room or o.holder == actor.id],
+            "food": state.food}
 
 
 def exits(state, room):
@@ -270,9 +272,14 @@ def resolve_turn(state: SharedWorld, proposal: object):
         reason = "No strength remaining - can only wait"
         new_strength = 0  # No deduction if stalled
     
+    # 1.0 Phase 1: Survival Pressure - food depletes every 10 decisions
+    new_food = state.food
+    if turn % 10 == 0 and turn > 0:
+        new_food = max(0, state.food - 1)
+    
     after = SharedWorld(residents=residents, objects=objects, messages=messages, feedback=feedback,
                         events=retained, closure_at=state.closure_at, route_closed=closed, 
-                        cursor=turn, strength=new_strength)
+                        cursor=turn, strength=new_strength, food=new_food)
     return after, {"decision_id": turn, "agent_id": actor.id, "status": status, "reason": reason,
                    **({"text": text} if text is not None else {})}
 

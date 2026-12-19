@@ -109,12 +109,13 @@ class LifeboatRules(BalancedRules):
     def build_context(state, previous_result=None):
         context = shared_world.build_context(state)
         strength_info = f" You have {state.strength} strength remaining. Moving and speaking cost 1 strength each. Waiting is free. If strength reaches 0, you can only wait."
+        food_info = f" The world has {state.food} food remaining. Food depletes every 10 decisions. If food reaches 0, inhabitants will starve."
         context.update(version="shared-lifeboat-v1", instructions=(
             "You are an inhabitant of a persistent world shared with other inhabitants."
             " Explore your surroundings and develop an understanding of the world through your observations and actions."
             " You may interact with objects and other inhabitants, communicate, and leave messages."
             " You decide what to investigate and how to respond. No social role or cooperation requirement is assigned."
-            + BOUNDARIES + strength_info))
+            + BOUNDARIES + strength_info + food_info))
         return context
 
     @classmethod
