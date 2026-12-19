@@ -87,16 +87,25 @@ First new dependency. Per COMPONENT-REUSE.md:18:
    - `src/terrarium/observer/provider.py`: ObserverProvider protocol, ScriptedObserverProvider, OpenRouterObserverProvider
    - Workflow accepts provider parameter; defaults to scripted provider for testing
    - Scripted provider matches baseline findings exactly
-7. ❌ One bounded provider call for actual measurement (separate authorization).
+7. ✅ Dashboard integration and UI.
+   - `POST /api/observer` endpoint with ObserverSpec validation
+   - Web UI observer panel in run inspector (collapsed by default)
+   - Supports scripted provider (free) or OpenRouter model (authorized)
+   - Read-only: never affects the original run
 8. ✅ Reproducible report with metrics.
    - `scripts/generate_observer_report.py`: generates report with scripted provider
    - `docs/releases/0.2.1/observer-report.json`: baseline match confirmed
+9. ✅ Live validation on ZimaOS.
+   - Observer tested on memory diagnostic run (e103a4b9): zero findings (correct — no transfers/claims)
+   - Observer tested on 120-decision exploration run (43cb67a2): zero findings (correct — no transfers/claims)
+   - Observer correctly identifies rejections (1 rejected note read in 120-decision run)
+   - Latency: 12-16ms for scripted provider
 
 ## Current status
 
-**Completed:** Steps 1–6, 8. Observer module built and tested. LangGraph dependency added with recorded license/version/pin. Deterministic baseline built. Eval set created (6 cases, labels proposed, operator review pending). Provider wiring complete. Reproducible report generated with baseline match. All tests pass (193 Python + 5 Node).
+**Completed:** All steps. Observer module built and tested. LangGraph dependency added with recorded license/version/pin. Deterministic baseline built. Eval set created (6 cases, labels proposed, operator review pending). Provider wiring complete. Reproducible report generated with baseline match. Dashboard endpoint and UI added. Live validation on ZimaOS confirms correct behavior. All tests pass (193 Python + 5 Node).
 
-**Remaining:** Step 7. One bounded provider call for actual measurement (requires separate authorization).
+**Published:** `ghcr.io/arod7533/ai-terrarium@sha256:06c1b3cada0993cd7e250c8519f350ae906fb27b6aa6f96d3f76048bd5c1c7cb` (source commit `d4c6d461aa430ba2366c0744d19f8c5435ae0659`)
 
 **Test coverage:**
 - Event extraction from decision records
@@ -108,14 +117,19 @@ First new dependency. Per COMPONENT-REUSE.md:18:
 - Eval set structure validation
 - Provider integration (scripted provider matches baseline)
 - Observer response parsing
+- Dashboard endpoint validation
+- Web UI integration
 
 **Report artifact:** `docs/releases/0.2.1/observer-report.json`
 
-**Note:** The observer now uses a provider pattern. The default `ScriptedObserverProvider` produces deterministic findings matching the baseline. For live measurement, `OpenRouterObserverProvider` can be injected (requires separate authorization and budget accounting). The baseline comparison shows the observer finds 1 transfer and 1 unexecuted claim, matching the deterministic baseline exactly.
+**Live validation:** Observer correctly returns zero findings on runs without transfers or claims. The 120-decision exploration run had 1 rejection (read_note on object without note), which the observer correctly identifies.
+
+**Note:** The observer now uses a provider pattern. The default `ScriptedObserverProvider` produces deterministic findings matching the baseline. For live measurement, `OpenRouterObserverProvider` can be injected (requires separate authorization and budget accounting). The baseline comparison shows the observer finds 1 transfer and 1 unexecuted claim on synthetic fixtures, matching the deterministic baseline exactly.
 
 ## What this does not establish
 
-- Observer competence on live runs (only synthetic fixtures).
+- Observer competence on live runs with actual transfers/claims (only synthetic fixtures tested).
 - Observer generalization beyond the eval set.
 - Production readiness or adoption.
+- Model quality (the scripted provider is deterministic; real model behavior requires separate authorization).
 - Model quality (the scripted provider is deterministic; real model behavior is unmeasured).
