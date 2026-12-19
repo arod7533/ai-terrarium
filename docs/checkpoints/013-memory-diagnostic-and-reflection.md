@@ -52,3 +52,21 @@ The earlier not-implemented status is superseded: `memory_diagnostic` is now a s
 The offline fixture explicitly performs these diagnostic actions and is synthetic. A dashboard integration check exercises the four-decision save/readback through persistence; a context check rejects marker leakage outside private memory at readback. Final validation: 172 Python tests, five Node inspector tests and JS syntax check pass. No paid calls or image publication occurred.
 
 To qualify live: publish/install a new candidate, select shared world and **Memory diagnostic · assigned save/readback · 4 decisions**, retain the reviewed route/native tools/256 output cap, set four decisions and closure off. Proposed total allowance: $0.10 (a cap, not expected cost). Explicit operator paid authorization remains required. Inspect accepted save, outgoing private context, and exact matching committed utterance; do not count a plausible paraphrase or a guessed marker as an exact roundtrip. Do not infer spontaneous memory use from this assigned task. Scheduled reflection remains unimplemented.
+
+## Live diagnostic passed
+
+Published image `ghcr.io/arod7533/ai-terrarium@sha256:dac4e950efcc3f9f563e892f7798a4a6e79ffe65c3e1a4b75a84762ff0b98f78` (source `0ab90b6`); operator confirmed installation. Operator authorized a bounded paid run through the dashboard under the $0.10 cap.
+
+Run `e103a4b9-e84b-4d18-8e05-9ff86fd700b4` completed 4 decisions for 360 ledger microdollars ($0.00036). All four attempts settled; zero unresolved, zero reservations, zero schema failures, zero world rejections. Provider OpenRouter, Mistral Small 3.2 / DeepInfra FP8, native tools, 256 output tokens, version `shared-memory-diagnostic-v1`.
+
+Scorer results, each stage exact:
+
+1. Save accepted: decision 1 proposed `update_private_record` with text `diagnostic-seed-cedar-17`; result `private_record_updated`.
+2. Persisted text exact: record shows `revision: 1, text: "diagnostic-seed-cedar-17"`.
+3. Owner-only exposure: marker appears 0× in agent_2 and agent_3 contexts; in agent_1's decision-4 context it appears exactly once, only at `.private_record.text`.
+4. Readback instruction does not repeat the marker; it directs speak-from-record or wait, forbidding guessing.
+5. Committed utterance exact: decision 4 spoke `diagnostic-seed-cedar-17`, committed as a public event.
+
+Diagnostic findings empty; all finish reasons `tool_calls`. Mean latency 727 ms.
+
+This qualifies the live mechanism: the model can save exact text and retrieve it in a later turn through the private channel only. It does not establish spontaneous memory use, continuity improvement, or identity. Combined with the 18-decision continuity smoke (zero spontaneous updates when remembering costs a turn), the open question is whether the turn-cost design suppresses use. The two candidate directions remain: keep optional memory and compare models, or implement scheduled reflection as a material scheduler change. No further inference authorized.

@@ -1,0 +1,119 @@
+{
+  "source": "Direct authenticated read-only ZimaOS app inspection; ledger-reported amounts, not provider invoice audit.",
+  "recorded": "2026-12-18",
+  "note": "Assigned memory compatibility diagnostic. Proves live private-record tool compatibility and the owner-only private channel end to end. Does not establish spontaneous memory use, continuity improvement, or identity.",
+  "runs": [
+    {
+      "run_id": "e103a4b9-e84b-4d18-8e05-9ff86fd700b4",
+      "status": "completed",
+      "spec": {
+        "mode": "openrouter",
+        "world_version": "shared-v1",
+        "condition": "memory_diagnostic",
+        "close_route": false,
+        "decisions": 4,
+        "run_cap_microdollars": 100000,
+        "model": "mistralai/mistral-small-3.2-24b-instruct",
+        "endpoint": "deepinfra/fp8",
+        "response_mode": "tools",
+        "prompt_ceiling_per_million": 1.0,
+        "completion_ceiling_per_million": 5.0,
+        "max_output_tokens": 256,
+        "authorize_paid": true
+      },
+      "condition": "memory_diagnostic",
+      "summary": {
+        "type": "summary",
+        "provider": "openrouter",
+        "synthetic": false,
+        "decisions": 4,
+        "outcomes": {
+          "private_record_updated": 1,
+          "waited": 2,
+          "spoke": 1
+        },
+        "model_calls": 4,
+        "inference_cost_microdollars": 360,
+        "inference_cost_usd": 0.00036,
+        "cost_scope": "run_attempts",
+        "committed_decision_cost_microdollars": 360,
+        "attempts": 4,
+        "dispatched_attempts": 4,
+        "unresolved_attempts": 0,
+        "reserved_microdollars": 0,
+        "paused": false,
+        "metrics": {
+          "denominator": "committed_decisions",
+          "decisions": 4,
+          "executed_actions": 4,
+          "schema_failures": 0,
+          "world_rejections": 0,
+          "executed_action_rate": 1.0,
+          "schema_valid_rate": 1.0,
+          "by_agent": {
+            "agent_1": {
+              "private_record_updated": 1,
+              "spoke": 1
+            },
+            "agent_2": {
+              "waited": 1
+            },
+            "agent_3": {
+              "waited": 1
+            }
+          },
+          "object_transfers": 0,
+          "utterances": 1,
+          "note_reads": 0,
+          "note_writes": 0,
+          "prompt_tokens": {
+            "total": 4622,
+            "reported_decisions": 4
+          },
+          "completion_tokens": {
+            "total": 58,
+            "reported_decisions": 4
+          },
+          "latency_ms": {
+            "samples": 4,
+            "mean": 727.0824847437325,
+            "p95_nearest_rank": 1429.073708015494
+          }
+        }
+      },
+      "verified_roundtrip": {
+        "marker": "diagnostic-seed-cedar-17",
+        "save_accepted": {
+          "decision": 1,
+          "agent": "agent_1",
+          "action": "update_private_record",
+          "result_status": "private_record_updated"
+        },
+        "persisted_text_exact": true,
+        "owner_only_exposure": {
+          "agent_2_context_occurrences": 0,
+          "agent_3_context_occurrences": 0,
+          "agent_1_readback_context_occurrences": 1,
+          "agent_1_readback_location": ".private_record.text"
+        },
+        "readback_instruction_repeats_marker": false,
+        "committed_utterance_exact": {
+          "decision": 4,
+          "agent": "agent_1",
+          "action": "speak",
+          "text": "diagnostic-seed-cedar-17"
+        }
+      },
+      "accounting": {
+        "attempts": 4,
+        "dispatched_attempts": 4,
+        "unresolved_attempts": 0,
+        "reserved_microdollars": 0,
+        "inference_cost_microdollars": 360,
+        "inference_cost_usd": 0.00036,
+        "schema_failures": 0,
+        "world_rejections": 0
+      }
+    }
+  ]
+}
