@@ -213,7 +213,9 @@ $("run-observer").addEventListener("click", async () => {
   const useModel = $("observer-mode").value === "model";
   if (useModel && !$("observer-authorize").checked) { message("Authorize the observer call first."); return; }
   $("run-observer").disabled = true;
+  $("run-observer").textContent = "Running observer…";
   $("observer-result").hidden = true;
+  message("Observer running…");
   try {
     const body = {run_id: runId, use_model: useModel, max_output_tokens: Number($("observer-tokens").value),
       model: "mistralai/mistral-small-3.2-24b-instruct", endpoint: "deepinfra/fp8", authorize_paid: $("observer-authorize").checked};
@@ -222,12 +224,17 @@ $("run-observer").addEventListener("click", async () => {
     $("observer-result").hidden = false;
     message("Observer completed.");
   } catch (error) { message(error.message); }
-  finally { $("run-observer").disabled = false; }
+  finally {
+    $("run-observer").disabled = false;
+    $("run-observer").textContent = "Run observer";
+  }
 });
 $("run-memory-comparison").addEventListener("click", async () => {
   if (!$("memory-authorize").checked) { message("Authorize the memory comparison first."); return; }
   $("run-memory-comparison").disabled = true;
+  $("run-memory-comparison").textContent = "Running comparison…";
   $("memory-comparison-result").hidden = true;
+  message("Memory comparison running… this may take several minutes.");
   try {
     const body = {decisions: Number($("memory-decisions").value), max_output_tokens: Number($("memory-tokens").value),
       model: "mistralai/mistral-small-3.2-24b-instruct", endpoint: "deepinfra/fp8", authorize_paid: true};
@@ -236,7 +243,10 @@ $("run-memory-comparison").addEventListener("click", async () => {
     $("memory-comparison-result").hidden = false;
     message("Memory comparison completed.");
   } catch (error) { message(error.message); }
-  finally { $("run-memory-comparison").disabled = false; }
+  finally {
+    $("run-memory-comparison").disabled = false;
+    $("run-memory-comparison").textContent = "Run memory comparison";
+  }
 });
 if (token) refresh().catch(error => message(error.message));
 setInterval(() => { if (token && !$("controls").hidden && refreshPending === 0) refresh().catch(error => message(error.message)); }, 2000);
