@@ -1,6 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 let token = sessionStorage.getItem("terrarium-control-token") || "";
+const localAccess = $("login").getAttribute?.("data-access") === "local";
 let selected = null;
 let inspectionVersion = "";
 let currentRun = null;
@@ -291,5 +292,6 @@ $("run-observer").addEventListener("click", async () => {
     $("run-observer").textContent = "Run observer";
   }
 });
-if (token) refresh().catch(error => message(error.message));
-setInterval(() => { if (token && !$("controls").hidden && refreshPending === 0) refresh().catch(error => message(error.message)); }, 2000);
+if (localAccess) $("login").hidden = true;
+if (localAccess || token) refresh().catch(error => message(error.message));
+setInterval(() => { if ((localAccess || token) && !$("controls").hidden && refreshPending === 0) refresh().catch(error => message(error.message)); }, 2000);

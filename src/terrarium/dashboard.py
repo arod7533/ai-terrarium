@@ -14,8 +14,8 @@ from time import monotonic
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -363,7 +363,9 @@ class Controller:
                 self.busy.release()
 
 
-def create_app(data_dir="/data", secret_file="/run/secrets/openrouter_api_key"):
+def create_app(data_dir="/data", secret_file="/run/secrets/openrouter_api_key", auth_mode="token"):
+    if auth_mode not in ("local", "token"):
+        raise ValueError("Unknown dashboard access mode")
     @asynccontextmanager
     async def lifespan(app):
         app.state.control = Controller(data_dir, secret_file)
@@ -373,7 +375,13 @@ def create_app(data_dir="/data", secret_file="/run/secrets/openrouter_api_key"):
             app.state.control.close()
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
-    def authenticated(x_control_token: str = Header(default="")):
+    def authenticated(request: Request, x_control_token: str = Header(default="")):
+        if auth_mode == "local":
+            if request.method not in ("GET", "HEAD"):
+                expected = str(request.base_url).rstrip("/")
+                if request.headers.get("origin") != expected:
+                    raise HTTPException(403, "Open controls directly from the Terrarium page")
+            return
         if not secrets.compare_digest(x_control_token.encode(), app.state.control.token.encode()):
             raise HTTPException(401, "Enter the control-page token from the ZimaOS app logs")
 
@@ -391,7 +399,7 @@ def create_app(data_dir="/data", secret_file="/run/secrets/openrouter_api_key"):
 
     @app.get("/")
     def home():
-        return FileResponse(STATIC / "index.html")
+        return HTMLResponse((STATIC / "index.html").read_text().replace('data-access="token"', f'data-access="{auth_mode}"'))
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
@@ -461,7 +469,7 @@ def create_app(data_dir="/data", secret_file="/run/secrets/openrouter_api_key"):
 
 def main():
     import uvicorn
-    uvicorn.run(create_app(), host="0.0.0.0", port=8080, workers=1, access_log=False)
+    uvicorn.run(create_app(auth_mode=os.environ.get("TERRARIUM_AUTH_MODE", "local")), host="0.0.0.0", port=8080, workers=1, access_log=False)
 
 
 if __name__ == "__main__":

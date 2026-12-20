@@ -269,3 +269,18 @@ def test_maintenance_lock_blocks_new_runs_and_observer_without_model_calls(tmp_p
                 client.app.state.control.observe(None)
             assert error.value.status_code == 503
         assert client.get('/healthz').status_code == 200
+
+
+def test_local_access_opens_without_token_and_requires_same_origin_for_actions(tmp_path):
+    data = tmp_path / 'data'
+    with TestClient(create_app(data, tmp_path / 'key', auth_mode='local'),
+                    base_url='http://zimaos.local:8787') as client:
+        assert 'data-access="local"' in client.get('/').text
+        assert client.get('/api/status').status_code == 200
+        assert client.post('/api/readiness').status_code == 403
+        assert client.post('/api/readiness', headers={'Origin': 'http://other.example'}).status_code == 403
+        # Same-origin reaches readiness validation (missing secret), rather than login.
+        assert client.post('/api/readiness', headers={'Origin': 'http://zimaos.local:8787'}).status_code == 400
+        paid = client.post('/api/runs', headers={'Origin': 'http://zimaos.local:8787'},
+                           json={'mode': 'openrouter', 'authorize_paid': False})
+        assert paid.status_code == 422

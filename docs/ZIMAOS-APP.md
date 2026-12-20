@@ -1,3 +1,5 @@
+> Current access: new app builds open directly in local mode, without a token prompt. Paid authorization and budgets remain enforced. State-changing browser requests must have a matching Origin. This is local-network access, not Zima single sign-on; do not expose the port publicly. Set `TERRARIUM_AUTH_MODE=token` to restore the previous token gate. Historical token instructions below describe earlier builds.
+
 # Install Terrarium as one ZimaOS app
 
 The normal deployment is one container with a private browser control page, not a terminal session. The ZimaOS tile manages its status/start/stop/logs; the page manages readiness, bounded runs, pause/resume and event inspection. Starting or restarting the container never dispatches inference or resumes an interrupted run.
