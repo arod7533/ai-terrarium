@@ -14,6 +14,10 @@ Historical reports retain their original wording. Interpret them with the correc
 
 Read the [December 19 review](reviews/2026-12-19-project-status-review.md) for the evidence corrections. Zero satiety disables movement; it is not death. Speech does not establish possession or a transfer. Recorded replay does not establish reducer-compatible historical resume.
 
+## First live diagnostic
+
+[Delivery live 01](results/delivery-live-01.md): operator-reported 24 calls, $0.002742, 3/3 informative successes. All controls ended with resident_17; exact action inspection is pending. A negative control score is not evidence of abstention.
+
 ## New offline diagnostic
 
 Run `uv run --locked python scripts/check_delivery_diagnostic.py` from the repository root. The temporary SQLite report includes three scripted informative/control pairs, exact courier contexts, read/transfer IDs and final custody. It makes zero real model calls and has zero actual spend. The local scripted run produced three evidence-linked deliveries in informative fixtures and three abstentions in control fixtures, exactly as the supplied scripts specify. Synthetic success does not establish model comprehension. Negative and adversarial paths are covered in `tests/test_delivery_diagnostic.py`.
