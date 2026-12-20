@@ -1,3 +1,5 @@
+> Historical scope/design reference. Current priorities and authorization are defined by [PLAN.md](../PLAN.md). Original status and recommendations below may be superseded.
+
 # Research questions and preregistration sketch
 
 Status: proposed; no Terrarium experiment has been run. Project naming is a separate decision in [NAMING.md](NAMING.md).

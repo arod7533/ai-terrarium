@@ -10,7 +10,7 @@ on:
       - 'Dockerfile'
       - '.dockerignore'
       - 'deploy/**'
-      - 'scripts/render_zimaos.py'
+      - 'scripts/**'
       - '.github/workflows/container.yml'
   workflow_dispatch:
 permissions:
@@ -51,6 +51,7 @@ jobs:
           docker run --rm --network none --read-only --user "$(id -u):$(id -g)" --entrypoint python -v "$RUNNER_TEMP/terrarium-data:/data" "$IMAGE" -m terrarium run --db /data/shared-smoke.sqlite --run-id ci-shared --provider shared --month 2000-01 > "$RUNNER_TEMP/shared-run.jsonl"
           docker run --rm --network none --read-only --user "$(id -u):$(id -g)" --entrypoint python -v "$RUNNER_TEMP/terrarium-data:/data" "$IMAGE" -m terrarium replay --db /data/shared-smoke.sqlite --run-id ci-shared > "$RUNNER_TEMP/shared-replay.jsonl"
           cmp "$RUNNER_TEMP/shared-run.jsonl" "$RUNNER_TEMP/shared-replay.jsonl"
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m --entrypoint python "$IMAGE" /app/scripts/check_delivery_diagnostic.py > "$RUNNER_TEMP/delivery-offline.json"
           docker run -d --name terrarium-ci --read-only --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges:true --tmpfs /tmp:rw,nosuid,nodev,size=64m -p 127.0.0.1:8787:8080 -v "$RUNNER_TEMP/terrarium-data:/data" -v "$RUNNER_TEMP/terrarium-key:/run/secrets/openrouter_api_key:ro" "$IMAGE"
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:8787/healthz; then break; fi
@@ -75,3 +76,8 @@ jobs:
           name: zimaos-app
           path: docker-compose.zimaos.yaml
           if-no-files-found: error
+
+      - name: Promote tested image for automatic ZimaOS updates
+        run: |
+          docker tag "$IMAGE" ghcr.io/arod7533/ai-terrarium:stable
+          docker push ghcr.io/arod7533/ai-terrarium:stable

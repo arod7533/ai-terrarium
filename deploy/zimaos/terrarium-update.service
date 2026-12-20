@@ -1,0 +1,11 @@
+[Unit]
+Description=Update idle Terrarium to the tested image digest
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env python3 /DATA/.config/terrarium/update_zimaos.py
+TimeoutStartSec=600
+UMask=0077

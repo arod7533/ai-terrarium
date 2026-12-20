@@ -251,3 +251,21 @@ def test_clear_world_offline_condition_has_legible_context(tmp_path):
         assert context["version"] == "shared-clear-world-v1"
         assert "satiety" in context["observation"] and "inventory" in context["observation"]
         assert run["summary"]["model_calls"] == 0
+
+
+def test_maintenance_lock_blocks_new_runs_and_observer_without_model_calls(tmp_path):
+    import fcntl
+    secret = tmp_path / 'key'
+    secret.write_text('fixture-only')
+    data = tmp_path / 'data'
+    with TestClient(create_app(data, secret)) as client:
+        headers = {'X-Control-Token': client.app.state.control.token}
+        with (data / 'maintenance.lock').open('a+') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            response = client.post('/api/runs', headers=headers, json={'mode': 'fake', 'decisions': 6})
+            assert response.status_code == 503
+            assert client.get('/api/status', headers=headers).json()['runs'] == []
+            with pytest.raises(Exception) as error:
+                client.app.state.control.observe(None)
+            assert error.value.status_code == 503
+        assert client.get('/healthz').status_code == 200

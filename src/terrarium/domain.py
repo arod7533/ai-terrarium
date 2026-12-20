@@ -31,4 +31,7 @@ def runtime(config):
     if version == "shared-v1" and config["context_version"] == "shared-clear-world-v1":
         from terrarium.conditions import ClearWorldRules
         return shared_world.SharedWorld, ClearWorldRules
+    if version == "shared-v1" and config["context_version"] == "shared-delivery-diagnostic-v1":
+        from terrarium.delivery_diagnostic import DeliveryDiagnosticRules
+        return shared_world.SharedWorld, DeliveryDiagnosticRules
     raise ValueError("Unsupported world/context version")

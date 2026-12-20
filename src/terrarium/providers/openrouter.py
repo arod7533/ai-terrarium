@@ -72,7 +72,7 @@ class OpenRouterProvider:
             raise PreflightError("Choose structured or tools mode separately")
         if client.max_retries != 0 or str(client.base_url) != "https://openrouter.ai/api/v1/":
             raise PreflightError("SDK must use OpenRouter with automatic retries disabled")
-        if condition not in ("clear_world", "baseline", "baseline_balanced", "exploration", "private_continuity", "memory_diagnostic", "memory_on", "memory_off", "generational_awareness", "lifeboat") or (world_version != "shared-v1" and condition != "baseline"):
+        if condition not in ("delivery_diagnostic", "clear_world", "baseline", "baseline_balanced", "exploration", "private_continuity", "memory_diagnostic", "memory_on", "memory_off", "generational_awareness", "lifeboat") or (world_version != "shared-v1" and condition != "baseline"):
             raise PreflightError("Invalid prompt condition for world")
         if world_version not in ("rooms-v1", "shared-v1"):
             raise PreflightError("Unsupported world version")
@@ -80,6 +80,8 @@ class OpenRouterProvider:
             raise PreflightError("Invalid route closure schedule")
         if condition == "memory_diagnostic" and decision_limit != 4:
             raise PreflightError("Memory diagnostic requires exactly four decisions")
+        if condition == "delivery_diagnostic" and (decision_limit != 16 or closure_at is not None):
+            raise PreflightError("Delivery diagnostic requires 16 decisions and no closure")
         positive_integer(max_output_tokens)
         positive_integer(decision_limit)
         data = client.get(f"/models/{model}/endpoints", cast_to=dict[str, object])["data"]
@@ -92,6 +94,8 @@ class OpenRouterProvider:
         required = {"max_tokens"} | ({"response_format", "structured_outputs"} if mode == "structured" else {"tools", "tool_choice"})
         if entry.get("status") != 0 or not required <= set(entry.get("supported_parameters", [])):
             raise PreflightError("Endpoint is unavailable or lacks required parameters")
+        if condition == "delivery_diagnostic" and "temperature" not in entry.get("supported_parameters", []):
+            raise PreflightError("Delivery diagnostic requires temperature control")
         tool_support = entry.get("supports_tool_choice")
         if mode == "tools" and (not isinstance(tool_support, dict) or tool_support.get("required") is not True):
             raise PreflightError("Native action mode requires declared tool_choice=required support")
@@ -147,6 +151,10 @@ class OpenRouterProvider:
             from terrarium.conditions import VERSIONS
             provider._profile.update(context_version=VERSIONS[condition], condition=condition,
                 adapter_version="openrouter-" + VERSIONS[condition] + "-" + mode)
+        if condition == "delivery_diagnostic":
+            from terrarium.delivery_diagnostic import initial_state
+            provider._profile["initial_state"] = initial_state().model_dump(mode="json")
+            provider._profile["temperature"] = 0
         if condition in ("private_continuity", "memory_diagnostic"):
             from terrarium.private_continuity import ContinuityWorld
             provider._profile["initial_state"] = ContinuityWorld.model_validate(
@@ -197,6 +205,8 @@ class OpenRouterProvider:
                                        "completion": float(Decimal(prices["completion"]) * 1_000_000),
                                        "request": float(Decimal(prices["request"]))}},
         }
+        if "temperature" in profile:
+            payload["temperature"] = profile["temperature"]
         if profile["reasoning_control"]:
             payload["reasoning"] = {"enabled": False}
         if profile["mode"] == "structured":

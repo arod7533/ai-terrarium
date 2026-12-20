@@ -107,6 +107,6 @@ This is the latest candidate image for operator installation. Keep existing moun
 
 ## Closeout reinspection
 
-See [December 18 closeout review](closeout.md) for fresh restricted target inspection and passing local checks. Supervised execution criteria pass; exact compact image identity and rendered UI verification remain pending. See the [bounded persistence proposal](../../experiments-persistent-behavior-proposal.md) before further behavioral work.
+See [December 18 closeout review](closeout.md) for fresh restricted target inspection and passing local checks. Supervised execution criteria pass; exact compact image identity and rendered UI verification remain pending. See the [bounded persistence proposal](../../archive/2026-12-19/experiments-persistent-behavior-proposal.md) before further behavioral work.
 
 Operator subsequently confirmed the compact image digest and provided desktop rendering evidence. The supervised 0.2 scope is closed with residual interactive/mobile UI coverage limits; see the closeout review addendum. Private continuity is a separate opt-in follow-up, not behavioral evidence for 0.2.

@@ -1,3 +1,5 @@
+> Historical document. Superseded by [the current plan](../../PLAN.md) and [current state](../../CURRENT-STATE.md). Retained for provenance; recommendations and deployment claims below are historical.
+
 # Proposed smallest consequential persistence experiment
 
 Status: proposal only; no paid inference authorized. Complete the 0.2 UI gate first.

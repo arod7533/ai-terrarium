@@ -1,3 +1,5 @@
+> Historical scope/design reference. Current priorities and authorization are defined by [PLAN.md](PLAN.md). Original status and recommendations below may be superseded.
+
 # Open-source architecture review
 
 Status: Proposed, awaiting approval. Reviewed 2026-12-14. This is a documentation decision, not a deployment benchmark or authorization to start implementation.
@@ -10,7 +12,7 @@ Release 0.1 stays a single-agent CLI: Python 3.12, uv, Pydantic, pytest, standar
 
 ## Portfolio-driven refinement
 
-Use **LangGraph OSS** as the first deliberately showcased framework, in a small 0.2.1 observer workflow after the first replay, not as the simulator's durability engine. That gives the project a concrete example of graph orchestration, structured evidence, evaluation and human review without operating another service. The durability scores below still apply to the simulation runner. The [observer ADR](adr/005-observer-evals.md) and [roadmap](ROADMAP.md) define the boundary and demo. [Future](https://job-boards.greenhouse.io/future/jobs/4745515005) and [EQT](https://job-boards.greenhouse.io/eqtcorporation/jobs/5475011008?gh_src=2gpd3fg18us) were examples of postings that name agent frameworks alongside evaluation, integration or tool-use skills; they are examples, not a market survey or a promise about job eligibility.
+Use **LangGraph OSS** as the first deliberately showcased framework, in a small 0.2.1 observer workflow after the first replay, not as the simulator's durability engine. That gives the project a concrete example of graph orchestration, structured evidence, evaluation and human review without operating another service. The durability scores below still apply to the simulation runner. The [observer ADR](adr/005-observer-evals.md) and [roadmap](archive/2026-12-19/ROADMAP.md) define the boundary and demo. [Future](https://job-boards.greenhouse.io/future/jobs/4745515005) and [EQT](https://job-boards.greenhouse.io/eqtcorporation/jobs/5475011008?gh_src=2gpd3fg18us) were examples of postings that name agent frameworks alongside evaluation, integration or tool-use skills; they are examples, not a market survey or a promise about job eligibility.
 
 ## Independent judge: durable execution
 

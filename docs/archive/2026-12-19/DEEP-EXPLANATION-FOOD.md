@@ -1,3 +1,5 @@
+> Historical document. Superseded by [the current plan](../../PLAN.md) and [current state](../../CURRENT-STATE.md). Retained for provenance; recommendations and deployment claims below are historical.
+
 # Deep Explanation: Why Food Creates Society
 
 **Date:** December 19, 2026  

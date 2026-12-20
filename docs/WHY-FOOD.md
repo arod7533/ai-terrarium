@@ -1,3 +1,5 @@
+> Historical scope/design reference. Current priorities and authorization are defined by [PLAN.md](PLAN.md). Original status and recommendations below may be superseded.
+
 # Why Food? Alternatives Considered
 
 **Date:** December 19, 2026  

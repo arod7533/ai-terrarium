@@ -1,3 +1,5 @@
+> Architecture reference; some release-status descriptions below are historical. Use [current state](../CURRENT-STATE.md) for implementation status and [the plan](../PLAN.md) for next work.
+
 # Architecture guide
 
 This folder explains how Terrarium works today, why its boundaries exist, and what can fail. It describes the code, rather than assuming the entire roadmap is implemented. Diagrams use Mermaid, which GitHub renders inside Markdown; compatible editor previews can render them too. The diagram source stays beside its explanation so both can be reviewed together.
@@ -22,8 +24,8 @@ The 0.2 candidate implements three-agent round-robin scheduling, object ownershi
 
 ## How these docs fit together
 
-These guides explain the current structure. [ADRs](../adr/README.md) capture decisions and alternatives, many still proposed. [Checkpoints](../checkpoints/005-provider-adapters.md) capture implementation evidence and learning. The [roadmap](../ROADMAP.md) describes future release gates. A diagram of a planned feature is labeled **planned** and is not implementation evidence.
+These guides explain the current structure. [ADRs](../adr/README.md) capture decisions and alternatives, many still proposed. [Checkpoints](../checkpoints/archive/005-provider-adapters.md) capture implementation evidence and learning. The [current plan](../PLAN.md) defines the next development gates. A diagram of a planned feature is labeled **planned** and is not implementation evidence.
 
-The [independent review and resolution](../reviews/2026-12-13-implementation-review.md) and [hardening checkpoint](../checkpoints/006-review-hardening.md) show how the boundaries were challenged and corrected after the initial implementation.
+The [independent review and resolution](../reviews/2026-12-13-implementation-review.md) and [hardening checkpoint](../checkpoints/archive/006-review-hardening.md) show how the boundaries were challenged and corrected after the initial implementation.
 
 When changing a component boundary, transaction, state machine or agent context policy, update the relevant diagram and explanation with the code. Keep a short limitation next to any guarantee.

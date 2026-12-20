@@ -1,3 +1,5 @@
+> Historical document. Superseded by [the current plan](../../PLAN.md) and [current state](../../CURRENT-STATE.md). Retained for provenance; recommendations and deployment claims below are historical.
+
 # Lifeboat Pivot Summary
 
 **Date:** December 19, 2026  

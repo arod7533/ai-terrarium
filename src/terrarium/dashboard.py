@@ -7,6 +7,7 @@ import os
 import secrets
 import threading
 from contextlib import asynccontextmanager
+from functools import wraps
 from datetime import datetime, timezone
 from pathlib import Path
 from time import monotonic
@@ -85,6 +86,18 @@ class ObserverSpec(BaseModel):
         return self
 
 
+def maintenance_guard(function):
+    @wraps(function)
+    def guarded(self, *args, **kwargs):
+        from terrarium.maintenance import execution_lock, MaintenanceBusy
+        try:
+            with execution_lock(self.directory):
+                return function(self, *args, **kwargs)
+        except MaintenanceBusy as error:
+            raise HTTPException(503, str(error)) from None
+    return guarded
+
+
 class Controller:
     def __init__(self, directory, secret_file):
         self.directory = Path(directory)
@@ -158,6 +171,7 @@ class Controller:
                     "diagnostics": diagnose(records, json.loads(job["spec"]).get("max_output_tokens")),
                     "can_revalidate": any(row["status"] == "settled" and row["pause_reason"] == "Missing or unexpected routing evidence, fallback or request transformation" for row in attempts)}
 
+    @maintenance_guard
     def revalidate(self, run_id):
         if not self.busy.acquire(blocking=False):
             raise HTTPException(409, "Wait for the active run before rechecking evidence")
@@ -192,6 +206,7 @@ class Controller:
             finally:
                 self.busy.release()
 
+    @maintenance_guard
     def observe(self, spec: ObserverSpec):
         """Run observer measurement on an existing run.
 
@@ -262,6 +277,7 @@ class Controller:
             finally:
                 self.busy.release()
 
+    @maintenance_guard
     def launch(self, spec, run_id=None):
         if not self.busy.acquire(blocking=False):
             raise HTTPException(409, "Another run is active. Pause it or wait for completion.")

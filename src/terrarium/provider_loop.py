@@ -39,8 +39,9 @@ def advance_provider_run(store, run_id, provider: Provider, steps=18, fault=lamb
         response = ledger.execute(attempt_id, provider, fault=fault)
         attempt = ledger.attempt(attempt_id)
         record = rules.resolve_decision(run_id, decision, state, previous, response["proposal"])
+        scripted = getattr(provider, "is_scripted_decision", lambda turn: False)(decision)
         record.update(provider=config["provider"], attempt_id=attempt_id,
-                      model_calls=int(not config["synthetic"]), provider_calls=1,
+                      model_calls=int(not config["synthetic"] and not scripted), provider_calls=int(not scripted),
                       inference_cost_microdollars=attempt["actual"],
                       usage=response["usage"], provider_request_id=response["provider_request_id"],
                       provider_metadata=response.get("metadata", {}),
